@@ -205,6 +205,16 @@ pub fn set_queue_max_concurrent(state: State<'_, AppState>, id: String, max_conc
 }
 
 #[tauri::command]
+pub fn set_queue_speed_limit(state: State<'_, AppState>, id: String, limit: Option<u64>) -> CmdResult<()> {
+    Ok(state.mgr.set_queue_speed_limit(&id, limit)?)
+}
+
+#[tauri::command]
+pub fn set_queue_schedule(state: State<'_, AppState>, id: String, schedule: pixidl_core::settings::ScheduleSettings) -> CmdResult<()> {
+    Ok(state.mgr.set_queue_schedule(&id, schedule)?)
+}
+
+#[tauri::command]
 pub fn delete_queue(state: State<'_, AppState>, id: String) -> CmdResult<()> {
     Ok(state.mgr.delete_queue(&id)?)
 }

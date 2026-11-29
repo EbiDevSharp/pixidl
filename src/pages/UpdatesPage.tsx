@@ -103,8 +103,8 @@ export function UpdatesPage() {
             </div>
             <p className="muted">
               {p && p.total
-                ? t("updates.progress", { done: formatBytes(p.downloaded, lang), total: formatBytes(p.total, lang), speed: formatSpeed(p.speedBps, lang) })
-                : t("updates.progressUnknown", { done: formatBytes(p?.downloaded ?? 0, lang), speed: formatSpeed(p?.speedBps ?? 0, lang) })}
+                ? t("updates.progress", { done: formatBytes(p.downloaded, lang), total: formatBytes(p.total, lang), speed: formatSpeed(p.speedBps, lang, settings?.speedUnit) })
+                : t("updates.progressUnknown", { done: formatBytes(p?.downloaded ?? 0, lang), speed: formatSpeed(p?.speedBps ?? 0, lang, settings?.speedUnit) })}
             </p>
             <div className="row">
               <button className="btn" onClick={() => void cancel()}>{t("updates.cancel")}</button>

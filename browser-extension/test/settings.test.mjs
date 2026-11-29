@@ -65,6 +65,7 @@ test("defaults: capture is on, 100 KB minimum, selection button on", () => {
     showBadge: true,
     youtubeButton: true,
     captureDownloads: true,
+    startPaused: false,
     minSizeKb: 100,
     captureNotice: true,
     captureExcludedSites: [],

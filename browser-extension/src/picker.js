@@ -9,6 +9,7 @@ import {
   buildItem,
   countByType,
   displayName,
+  fileExtension,
   fileTypeOf,
   filterItems,
   formatBytes,
@@ -24,6 +25,12 @@ let items = []; // {index, url, label, name, host, type, size, probing, error, s
 let visible = []; // items currently shown (search + type chips)
 let pageUrl = "";
 let query = "";
+let excludeQuery = "";
+let activeExt = "";
+let activeHost = "";
+let minSizeMb = "";
+let maxSizeMb = "";
+let sortBy = "default";
 const activeTypes = new Set();
 let sending = false;
 let focusIndex = -1; // index into `visible` of the row that owns the roving tabindex
@@ -122,15 +129,89 @@ function renderChips() {
   $("chips").replaceChildren(...chips);
 }
 
+function renderFilterOptions() {
+  const extCounts = new Map();
+  const hostCounts = new Map();
+  for (const item of items) {
+    const ext = fileExtension(item.name) || fileExtension(item.url);
+    if (ext) extCounts.set(ext, (extCounts.get(ext) ?? 0) + 1);
+    if (item.host) hostCounts.set(item.host, (hostCounts.get(item.host) ?? 0) + 1);
+  }
+  const extSel = $("ext-filter");
+  const exts = [...extCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  extSel.replaceChildren(
+    new Option(t("filterAllExt"), ""),
+    ...exts.map(([ext, n]) => new Option(`.${ext} (${n})`, ext)),
+  );
+  if (activeExt && !extCounts.has(activeExt)) activeExt = "";
+  extSel.value = activeExt;
+
+  const hostSel = $("host-filter");
+  const hosts = [...hostCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  hostSel.hidden = hosts.length <= 1;
+  hostSel.replaceChildren(
+    new Option(t("filterAllHosts"), ""),
+    ...hosts.map(([h, n]) => new Option(`${h} (${n})`, h)),
+  );
+  if (activeHost && !hostCounts.has(activeHost)) activeHost = "";
+  hostSel.value = activeHost;
+}
+
+function parseMb(val) {
+  const n = Number.parseFloat(String(val ?? "").replace(",", "."));
+  return Number.isFinite(n) && n > 0 ? n * 1024 * 1024 : null;
+}
+
 function applyFilter() {
-  visible = filterItems(items, { query, types: [...activeTypes] });
+  const minBytes = parseMb(minSizeMb);
+  const maxBytes = parseMb(maxSizeMb);
+  visible = filterItems(items, {
+    query,
+    exclude: excludeQuery,
+    types: [...activeTypes],
+    ext: activeExt,
+    host: activeHost,
+    minBytes,
+    maxBytes,
+    sort: sortBy,
+  });
   const shown = new Set(visible);
+  const listEl = $("list");
   for (const item of items) item.row.hidden = !shown.has(item);
+  // Keep DOM order aligned with the active sort order.
+  for (const item of visible) listEl.appendChild(item.row);
+  const hasActiveFilter = Boolean(query.trim() || excludeQuery.trim() || activeTypes.size || activeExt || activeHost || minBytes || maxBytes || sortBy !== "default");
+  $("clear-filters").hidden = !hasActiveFilter;
   $("empty").hidden = visible.length > 0;
   $("empty").textContent = items.length ? t("noMatches") : t("noLinks");
   if (focusIndex >= visible.length) focusIndex = visible.length - 1;
   setRovingFocus(Math.max(0, focusIndex), false);
   updateSummary();
+}
+
+function invertVisible() {
+  for (const item of visible) setRowSelected(item, !item.selected);
+  updateSummary();
+}
+
+function resetFilters() {
+  query = "";
+  excludeQuery = "";
+  activeExt = "";
+  activeHost = "";
+  minSizeMb = "";
+  maxSizeMb = "";
+  sortBy = "default";
+  activeTypes.clear();
+  $("search").value = "";
+  $("exclude").value = "";
+  $("ext-filter").value = "";
+  $("host-filter").value = "";
+  $("min-size").value = "";
+  $("max-size").value = "";
+  $("sort-by").value = "default";
+  renderChips();
+  applyFilter();
 }
 
 function updateSummary() {
@@ -141,6 +222,7 @@ function updateSummary() {
   else if (unknown > 0) size = "";
   $("summary").textContent = size ? t("selectedWithSize", [String(selected.length), size]) : t("selectedCount", [String(selected.length)]);
   $("send").disabled = selected.length === 0 || sending;
+  $("send-paused").disabled = selected.length === 0 || sending;
 }
 
 function setStatus(text, kind = "") {
@@ -241,6 +323,7 @@ async function probe() {
       updateRow(item);
     }
     renderChips();
+    renderFilterOptions();
     applyFilter();
   });
   // Rows left over after a fatal error stop "loading".
@@ -259,15 +342,16 @@ async function probe() {
 
 // ---- Sending ---------------------------------------------------------------------
 
-async function send() {
+async function send(startPaused = false) {
   const chosen = visible.filter((item) => item.selected);
   if (sending || chosen.length === 0) return;
   sending = true;
   $("send").disabled = true;
+  $("send-paused").disabled = true;
   $("cancel").disabled = true;
   setStatus(t("sending"));
   // Only url + referrer: the app works out the file name itself.
-  const { added, total, error } = await sendMany(chosen.map((item) => buildItem(item.url, { referrer: pageUrl })));
+  const { added, total, error } = await sendMany(chosen.map((item) => buildItem(item.url, { referrer: pageUrl, startPaused })));
   sending = false;
   $("cancel").disabled = false;
   if (added === total && total > 0 && !error) {
@@ -315,6 +399,7 @@ async function main() {
   for (const item of items) fragment.append(buildRow(item));
   $("list").append(fragment);
   renderChips();
+  renderFilterOptions();
   applyFilter();
 
   $("list").addEventListener("click", onListClick);
@@ -322,10 +407,37 @@ async function main() {
     query = $("search").value;
     applyFilter();
   });
+  $("exclude").addEventListener("input", () => {
+    excludeQuery = $("exclude").value;
+    applyFilter();
+  });
+  $("ext-filter").addEventListener("change", () => {
+    activeExt = $("ext-filter").value;
+    applyFilter();
+  });
+  $("host-filter").addEventListener("change", () => {
+    activeHost = $("host-filter").value;
+    applyFilter();
+  });
+  $("min-size").addEventListener("input", () => {
+    minSizeMb = $("min-size").value;
+    applyFilter();
+  });
+  $("max-size").addEventListener("input", () => {
+    maxSizeMb = $("max-size").value;
+    applyFilter();
+  });
+  $("sort-by").addEventListener("change", () => {
+    sortBy = $("sort-by").value;
+    applyFilter();
+  });
+  $("clear-filters").addEventListener("click", resetFilters);
   $("select-all").addEventListener("click", () => selectVisible(true));
+  $("select-invert").addEventListener("click", invertVisible);
   $("select-none").addEventListener("click", () => selectVisible(false));
   $("cancel").addEventListener("click", () => window.close());
-  $("send").addEventListener("click", send);
+  $("send").addEventListener("click", () => send(false));
+  $("send-paused").addEventListener("click", () => send(true));
   document.addEventListener("keydown", onKeyDown);
 
   if (!data) {

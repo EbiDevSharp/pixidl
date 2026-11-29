@@ -158,7 +158,8 @@
     "videosSelected": "{{selected}} de {{total}} videos seleccionados",
     "checksum": "Suma de comprobación SHA-256 (opcional)",
     "checksumPlaceholder": "Pega el SHA-256 del editor para verificar el archivo",
-    "checksumInvalid": "Una suma de comprobación SHA-256 tiene 64 caracteres hexadecimales."
+    "checksumInvalid": "Una suma de comprobación SHA-256 tiene 64 caracteres hexadecimales.",
+    "addOnly": "Solo añadir (En pausa)"
   },
   "details": {
     "title": "Detalles de la descarga",
@@ -238,7 +239,10 @@
     "deleteBody_other": "Se eliminará «{{name}}». Sus {{count}} descargas pasarán a la cola principal.",
     "menu": "Acciones de la cola",
     "moveTo": "Mover a la cola",
-    "moved": "Movida a {{name}}"
+    "moved": "Movida a {{name}}",
+    "speedLimit": "Límite de velocidad (MB/s)",
+    "speedLimitHint": "Vacío = sin límite. El límite global sigue aplicándose.",
+    "schedule": "Horario de la cola"
   },
   "bulk": {
     "toolbar": "Descargas seleccionadas",
@@ -289,7 +293,9 @@
     "downloads_many": "{{count}} descargas",
     "downloads_other": "{{count}} descargas",
     "limit": "Límite de velocidad",
-    "noLimit": "Sin límite"
+    "noLimit": "Sin límite",
+    "customLimit": "Límite personalizado",
+    "customUnit": "Unidad"
   },
   "settings": {
     "title": "Configuración",
@@ -410,7 +416,21 @@
     "ytdlpAutoUpdateDesc": "YouTube cambia a menudo. Buscar una nueva versión de yt-dlp una vez al día e instalarla.",
     "cookiesBrowser": "Usar cookies del navegador",
     "cookiesBrowserDesc": "Para videos que requieren una cuenta con sesión iniciada, o cuando YouTube pide confirmar que no eres un bot. Firefox funciona mejor; Chrome y Edge deben estar cerrados.",
-    "cookiesNone": "No usar cookies"
+    "cookiesNone": "No usar cookies",
+    "proxyInvalid": "Introduce una URL válida http://, https:// o socks5://.",
+    "speedUnit": "Unidad de velocidad",
+    "speedUnitDesc": "Elige cómo se muestran las velocidades de transferencia.",
+    "speedUnitBytesBinary": "MB/s — Bytes binarios (1024)",
+    "speedUnitBytesDecimal": "MB/s — Bytes decimales (1000)",
+    "speedUnitBytesIec": "MiB/s — Bytes IEC (1024)",
+    "speedUnitBitsDecimal": "Mbps — Bits decimales (1000)",
+    "speedUnitBitsBinary": "Mibps — Bits binarios (1024)",
+    "notifyClickAction": "Al hacer clic en notificación completada",
+    "notifyClickActionDesc": "Acción al hacer clic en la notificación de una descarga finalizada.",
+    "notifyActionOpenFolder": "Abrir carpeta de descarga",
+    "notifyActionOpenFile": "Abrir archivo descargado",
+    "notifyActionShowApp": "Mostrar ventana de pixidl",
+    "notifyActionNothing": "No hacer nada"
   },
   "days": {
     "0": "lun",

@@ -186,6 +186,10 @@ impl TorrentEngine {
         let (add, trackers) = match &source {
             TorrentSource::Magnet(m) => {
                 let parsed = Magnet::parse(m).map_err(|e| DownloadError::invalid_url("Invalid magnet link").with_detail(e.to_string()))?;
+                if parsed.trackers.is_empty() && session.get_dht().is_none() {
+                    return Err(DownloadError::new(ErrorKind::TorrentMetadataUnavailable, "Torrent metadata unavailable")
+                        .with_detail("Magnet link has no trackers and no DHT is enabled"));
+                }
                 (AddTorrent::from_url(m.clone()), parsed.trackers)
             }
             TorrentSource::Url(u) => (AddTorrent::from_url(u.clone()), vec![]),
@@ -347,7 +351,8 @@ impl TorrentEngine {
                     initial_peers: (!resolved.peers.is_empty()).then(|| resolved.peers.clone()),
                     ..Default::default()
                 };
-                opts.ratelimits.download_bps = d.speed_limit_bps.and_then(|v| NonZeroU32::new(v.min(u32::MAX as u64) as u32));
+                let eff_limit = [d.speed_limit_bps, ctx.queue_limiter.rate()].into_iter().flatten().min();
+                opts.ratelimits.download_bps = eff_limit.and_then(|v| NonZeroU32::new(v.min(u32::MAX as u64) as u32));
                 let resp = session
                     .add_torrent(AddTorrent::from_bytes(resolved.bytes.clone()), Some(opts))
                     .await

@@ -158,7 +158,8 @@
     "videosSelected": "{{selected}} of {{total}} videos selected",
     "checksum": "SHA-256 checksum (optional)",
     "checksumPlaceholder": "Paste the publisher's SHA-256 to verify the file",
-    "checksumInvalid": "A SHA-256 checksum is 64 hexadecimal characters."
+    "checksumInvalid": "A SHA-256 checksum is 64 hexadecimal characters.",
+    "addOnly": "Add only (Paused)"
   },
   "details": {
     "title": "Download details",
@@ -237,7 +238,10 @@
     "deleteBody_other": "“{{name}}” will be deleted. Its {{count}} downloads move to the main queue.",
     "menu": "Queue actions",
     "moveTo": "Move to queue",
-    "moved": "Moved to {{name}}"
+    "moved": "Moved to {{name}}",
+    "speedLimit": "Speed limit (MB/s)",
+    "speedLimitHint": "Empty = unlimited. Global limit still applies.",
+    "schedule": "Queue schedule"
   },
   "bulk": {
     "toolbar": "Selected downloads",
@@ -284,7 +288,9 @@
     "downloads_one": "{{count}} download",
     "downloads_other": "{{count}} downloads",
     "limit": "Speed limit",
-    "noLimit": "No limit"
+    "noLimit": "No limit",
+    "customLimit": "Custom limit",
+    "customUnit": "Unit"
   },
   "settings": {
     "title": "Settings",
@@ -405,7 +411,21 @@
     "ytdlpAutoUpdateDesc": "YouTube changes often. Check for a new yt-dlp once a day and install it.",
     "cookiesBrowser": "Use cookies from browser",
     "cookiesBrowserDesc": "For videos that need a signed-in account, or when YouTube asks to confirm you're not a bot. Firefox works best; Chrome and Edge must be closed.",
-    "cookiesNone": "Don't use cookies"
+    "cookiesNone": "Don't use cookies",
+    "proxyInvalid": "Enter a valid http://, https:// or socks5:// URL.",
+    "speedUnit": "Speed display unit",
+    "speedUnitDesc": "Choose how transfer speeds are shown in the app.",
+    "speedUnitBytesBinary": "MB/s — Binary bytes (1024)",
+    "speedUnitBytesDecimal": "MB/s — Decimal bytes (1000)",
+    "speedUnitBytesIec": "MiB/s — IEC binary bytes (1024)",
+    "speedUnitBitsDecimal": "Mbps — Decimal bits (1000)",
+    "speedUnitBitsBinary": "Mibps — Binary bits (1024)",
+    "notifyClickAction": "When clicking a completed notification",
+    "notifyClickActionDesc": "Action performed when you click a finished download notification.",
+    "notifyActionOpenFolder": "Open download folder",
+    "notifyActionOpenFile": "Open downloaded file",
+    "notifyActionShowApp": "Show pixidl window",
+    "notifyActionNothing": "Do nothing"
   },
   "days": {
     "0": "Mon",

@@ -426,5 +426,74 @@
   },
   "connHintInstall": {
     "message": "برنامهٔ pixidl را نصب کنید، یا اگر نصب است آن را باز کنید."
+  },
+  "menuAddLinkPaused": {
+    "message": "افزودن لینک به pixidl (بدون شروع)"
+  },
+  "addPaused": {
+    "message": "افزودن بدون شروع"
+  },
+  "startPausedLabel": {
+    "message": "افزودن دانلودها به‌صورت متوقف‌شده"
+  },
+  "startPausedHint": {
+    "message": "لینک‌ها به pixidl اضافه می‌شوند اما دانلود بلافاصله شروع نمی‌شود."
+  },
+  "filterExcludePlaceholder": {
+    "message": "حذف کلمات (مثلاً x86, sample)…"
+  },
+  "filterExt": {
+    "message": "فیلتر بر اساس پسوند"
+  },
+  "filterAllExt": {
+    "message": "همه پسوندها"
+  },
+  "filterHost": {
+    "message": "فیلتر بر اساس دامنه"
+  },
+  "filterAllHosts": {
+    "message": "همه دامنه‌ها"
+  },
+  "filterMinMb": {
+    "message": "حداقل MB"
+  },
+  "filterMaxMb": {
+    "message": "حداکثر MB"
+  },
+  "filterSort": {
+    "message": "مرتب‌سازی"
+  },
+  "sortDefault": {
+    "message": "ترتیب پیش‌فرض"
+  },
+  "sortNameAsc": {
+    "message": "نام (الف تا ی)"
+  },
+  "sortNameDesc": {
+    "message": "نام (ی تا الف)"
+  },
+  "sortSizeDesc": {
+    "message": "بیشترین حجم"
+  },
+  "sortSizeAsc": {
+    "message": "کمترین حجم"
+  },
+  "clearFilters": {
+    "message": "پاک کردن فیلترها"
+  },
+  "selectInvert": {
+    "message": "معکوس"
+  },
+  "menuSelectArea": {
+    "message": "انتخاب محدوده برای دانلود لینک‌ها"
+  },
+  "selectAreaButton": {
+    "message": "انتخاب محدوده"
+  },
+  "areaSelectHint": {
+    "message": "با ماوس روی لینک‌ها کادر بکشید · Esc برای لغو"
+  },
+  "noLinksInArea": {
+    "message": "لینک قابل دانلودی در محدوده انتخاب‌شده پیدا نشد."
   }
 }

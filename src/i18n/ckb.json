@@ -158,7 +158,8 @@
     "videosSelected": "{{selected}} لە {{total}} ڤیدیۆ هەڵبژێردراون",
     "checksum": "کۆدی پشکنینی SHA-256 (ئارەزوومەندانە)",
     "checksumPlaceholder": "SHA-256ی بڵاوکەرەوە بلکێنە بۆ پشتڕاستکردنەوەی فایلەکە",
-    "checksumInvalid": "کۆدی پشکنینی SHA-256 لە 64 پیتی شازدەیی پێکدێت."
+    "checksumInvalid": "کۆدی پشکنینی SHA-256 لە 64 پیتی شازدەیی پێکدێت.",
+    "addOnly": "تەنها زیادکردن (ڕاگیراو)"
   },
   "details": {
     "title": "وردەکاریی داگرتن",
@@ -237,7 +238,10 @@
     "deleteBody_other": "«{{name}}» دەسڕدرێتەوە. {{count}} داگرتنەکەی دەگوازرێنەوە بۆ ڕیزی سەرەکی.",
     "menu": "کردارەکانی ڕیز",
     "moveTo": "گواستنەوە بۆ ڕیز",
-    "moved": "گوازرایەوە بۆ {{name}}"
+    "moved": "گوازرایەوە بۆ {{name}}",
+    "speedLimit": "سنووری خێرایی (MB/s)",
+    "speedLimitHint": "بەتاڵ = بێسنوور. سنووری گشتی هێشتا کاریگەرە.",
+    "schedule": "خشتەی کاتی ڕیز"
   },
   "bulk": {
     "toolbar": "داگرتنە هەڵبژێردراوەکان",
@@ -284,7 +288,9 @@
     "downloads_one": "{{count}} داگرتن",
     "downloads_other": "{{count}} داگرتن",
     "limit": "سنووری خێرایی",
-    "noLimit": "بێ سنوور"
+    "noLimit": "بێ سنوور",
+    "customLimit": "سنووری دڵخواز",
+    "customUnit": "یەکە"
   },
   "settings": {
     "title": "ڕێکخستنەکان",
@@ -405,7 +411,21 @@
     "ytdlpAutoUpdateDesc": "YouTube زۆر دەگۆڕێت. ڕۆژانە یەک جار بۆ وەشانێکی نوێی yt-dlp دەپشکنێت و دایدەمەزرێنێت.",
     "cookiesBrowser": "بەکارهێنانی کووکیی وێبگەڕ",
     "cookiesBrowserDesc": "بۆ ئەو ڤیدیۆیانەی پێویستیان بە چوونەژوورەوە بە هەژمارێک هەیە، یان کاتێک YouTube داوا دەکات پشتڕاستی بکەیتەوە کە ڕۆبۆت نیت. Firefox باشترین کار دەکات؛ Chrome و Edge دەبێت داخرابن.",
-    "cookiesNone": "کووکی بەکار مەهێنە"
+    "cookiesNone": "کووکی بەکار مەهێنە",
+    "proxyInvalid": "ناونیشانێکی دروستی http:// یان https:// یان socks5:// بنووسە.",
+    "speedUnit": "یەکەی پیشاندانی خێرایی",
+    "speedUnitDesc": "چۆنیەتی پیشاندانی خێرایی داگرتن لە بەرنامەکەدا هەڵبژێرە.",
+    "speedUnitBytesBinary": "MB/s — بایتی دووانی (1024)",
+    "speedUnitBytesDecimal": "MB/s — بایتی دەیی (1000)",
+    "speedUnitBytesIec": "MiB/s — بایتی IEC (1024)",
+    "speedUnitBitsDecimal": "Mbps — بیتی دەیی (1000)",
+    "speedUnitBitsBinary": "Mibps — بیتی دووانی (1024)",
+    "notifyClickAction": "کاتی کرتەکردن لەسەر ئاگادارکردنەوەی تەواوبوون",
+    "notifyClickActionDesc": "کرداری کاتی کرتەکردن لەسەر ئاگادارکردنەوەی داگرتنی تەواوبوو.",
+    "notifyActionOpenFolder": "کردنەوەی فۆڵدەری فایلەکە",
+    "notifyActionOpenFile": "کردنەوەی فایلەکە",
+    "notifyActionShowApp": "پیشاندانی پەنجەرەی pixidl",
+    "notifyActionNothing": "هیچ نەکەیت"
   },
   "days": {
     "0": "دووشەممە",

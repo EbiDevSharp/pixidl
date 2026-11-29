@@ -20,7 +20,7 @@ vi.mock("../services/api", () => {
   };
 });
 
-const queue = (id: string, name: string, running = true): Queue => ({ id, name, maxConcurrent: 2, running, sortOrder: 0, createdAt: "" });
+const queue = (id: string, name: string, running = true): Queue => ({ id, name, maxConcurrent: 2, running, sortOrder: 0, createdAt: "", speedLimitBps: null, schedule: { enabled: false, startTime: "23:00", stopTime: "07:00", days: [0, 1, 2, 3, 4, 5, 6], afterQueue: "nothing" as const } });
 
 let alpha: Download, beta: Download, gamma: Download, delta: Download;
 

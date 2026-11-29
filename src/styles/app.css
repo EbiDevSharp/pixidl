@@ -263,7 +263,18 @@ button { cursor: pointer; }
 .ficon.image { background: linear-gradient(160deg, #2dd4bf, #0d9488); }
 .ficon.torrent { background: linear-gradient(160deg, #34d399, #10b981); }
 .ficon.disc { background: linear-gradient(160deg, #818cf8, #4f46e5); }
-.dname { font-weight: 600; font-size: 14px; }
+.dname-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dname { font-weight: 600; font-size: 14px; flex: 0 1 auto; min-width: 0; }
+.queue-badge { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; max-width: 130px; height: 20px; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 550; background: var(--accent-soft); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); }
+.queue-badge svg { width: 11px; height: 11px; flex: none; }
+.queue-badge-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-popover { width: 274px; }
+.sb-custom { display: flex; align-items: center; gap: 6px; padding: 6px 4px 4px; }
+.sb-custom .input { height: 30px; min-width: 0; flex: 1; padding: 0 8px; font-size: 12.5px; }
+.sb-custom .select { height: 30px; width: 70px; flex: none; padding: 0 6px; font-size: 12px; }
+.menu.sb-popover .sb-custom .btn { width: auto; height: 30px; flex: none; padding: 0 12px; justify-content: center; background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
+.menu.sb-popover .sb-custom .btn:hover { background: color-mix(in srgb, var(--accent) 88%, black); }
+.queue-section-sep { border-top: 1px solid var(--border); margin: 2px 0; }
 .dsub { color: var(--text-2); font-size: 12.5px; margin-top: 4px; display: flex; gap: 8px; align-items: center; }
 .dprog { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .bar-row { display: flex; align-items: center; gap: 12px; }

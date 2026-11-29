@@ -51,12 +51,35 @@ function StatusIcon({ ok }: { ok: boolean }) {
   return ok ? <CheckCircle2 className="success-text" style={{ width: 16 }} aria-hidden="true" /> : <XCircle className="danger-text" style={{ width: 16 }} aria-hidden="true" />;
 }
 
+const PROXY_RE = /^(https?|socks5h?):\/\/\S+/i;
+
 export function SettingsPage() {
   const { t } = useTranslation();
   const { settings, update, problems, categories, loadCategories } = useSettings();
   const [section, setSection] = useState<SectionKey>("general");
+  const [proxyModeDraft, setProxyModeDraft] = useState<Settings["proxyMode"]>(settings?.proxyMode ?? "system");
+  const [proxyUrlDraft, setProxyUrlDraft] = useState(settings?.proxyUrl ?? "");
+  const [proxyError, setProxyError] = useState(false);
+
+  useEffect(() => {
+    if (!settings) return;
+    setProxyModeDraft(settings.proxyMode);
+    setProxyUrlDraft(settings.proxyUrl);
+    setProxyError(false);
+  }, [settings?.proxyMode, settings?.proxyUrl]);
+
   if (!settings) return null;
   const set = (patch: Partial<Settings>) => void update(patch);
+
+  const commitManualProxy = (rawUrl: string) => {
+    const trimmed = rawUrl.trim();
+    if (!PROXY_RE.test(trimmed)) {
+      setProxyError(true);
+      return;
+    }
+    setProxyError(false);
+    set({ proxyMode: "manual", proxyUrl: trimmed });
+  };
   const int = (s: string, fallback: number) => {
     const n = Number.parseInt(s, 10);
     return Number.isFinite(n) ? n : fallback;
@@ -195,15 +218,52 @@ export function SettingsPage() {
                   <CommitInput inputMode="decimal" width={140} label={t("settings.uploadLimit")} placeholder={t("settings.unlimited")} value={limitToMBps(settings.globalUploadLimitBps)} onCommit={(v) => set({ globalUploadLimitBps: parseLimitMBps(v) })} />
                 </Row>
                 <Row title={t("settings.proxy")} desc={t("settings.proxyHint")}>
-                  <select className="select" style={{ width: 180 }} aria-label={t("settings.proxy")} value={settings.proxyMode} onChange={(e) => set({ proxyMode: e.target.value as Settings["proxyMode"] })}>
+                  <select
+                    className="select"
+                    style={{ width: 180 }}
+                    aria-label={t("settings.proxy")}
+                    value={proxyModeDraft}
+                    onChange={(e) => {
+                      const next = e.target.value as Settings["proxyMode"];
+                      setProxyModeDraft(next);
+                      setProxyError(false);
+                      if (next === "manual") {
+                        if (PROXY_RE.test(proxyUrlDraft.trim())) {
+                          set({ proxyMode: "manual", proxyUrl: proxyUrlDraft.trim() });
+                        }
+                      } else {
+                        set({ proxyMode: next });
+                      }
+                    }}
+                  >
                     <option value="none">{t("settings.proxyNone")}</option>
                     <option value="system">{t("settings.proxySystem")}</option>
                     <option value="manual">{t("settings.proxyManual")}</option>
                   </select>
                 </Row>
-                {settings.proxyMode === "manual" && (
-                  <Row title={t("settings.proxyUrl")}>
-                    <CommitInput width={300} label={t("settings.proxyUrl")} placeholder="socks5://127.0.0.1:1080" value={settings.proxyUrl} onCommit={(v) => set({ proxyUrl: v })} />
+                {proxyModeDraft === "manual" && (
+                  <Row title={t("settings.proxyUrl")} desc={proxyError ? t("settings.proxyInvalid") : undefined}>
+                    <div className="row" style={{ gap: 8 }}>
+                      <input
+                        className={`input ${proxyError ? "invalid" : ""}`}
+                        style={{ width: 260 }}
+                        dir="ltr"
+                        aria-label={t("settings.proxyUrl")}
+                        placeholder="socks5://127.0.0.1:1080"
+                        value={proxyUrlDraft}
+                        onChange={(e) => {
+                          setProxyUrlDraft(e.target.value);
+                          if (proxyError) setProxyError(false);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") commitManualProxy(proxyUrlDraft);
+                        }}
+                        spellCheck={false}
+                      />
+                      <button type="button" className="btn sm primary" onClick={() => commitManualProxy(proxyUrlDraft)}>
+                        {t("actions.save")}
+                      </button>
+                    </div>
                   </Row>
                 )}
                 <Row title={t("settings.timeout")}>
@@ -275,6 +335,15 @@ export function SettingsPage() {
                     ))}
                   </div>
                 </Row>
+                <Row title={t("settings.speedUnit")} desc={t("settings.speedUnitDesc")}>
+                  <select className="select" style={{ width: 220 }} aria-label={t("settings.speedUnit")} value={settings.speedUnit} onChange={(e) => set({ speedUnit: e.target.value as Settings["speedUnit"] })}>
+                    <option value="bytes_binary">{t("settings.speedUnitBytesBinary")}</option>
+                    <option value="bytes_decimal">{t("settings.speedUnitBytesDecimal")}</option>
+                    <option value="bytes_iec">{t("settings.speedUnitBytesIec")}</option>
+                    <option value="bits_decimal">{t("settings.speedUnitBitsDecimal")}</option>
+                    <option value="bits_binary">{t("settings.speedUnitBitsBinary")}</option>
+                  </select>
+                </Row>
               </>
             )}
 
@@ -288,6 +357,20 @@ export function SettingsPage() {
                 </Row>
                 <Row title={t("settings.notifyQueue")}>
                   <Switch label={t("settings.notifyQueue")} checked={settings.notifyQueueFinished} onChange={(v) => set({ notifyQueueFinished: v })} />
+                </Row>
+                <Row title={t("settings.notifyClickAction")} desc={t("settings.notifyClickActionDesc")}>
+                  <select
+                    className="select"
+                    style={{ width: 220 }}
+                    aria-label={t("settings.notifyClickAction")}
+                    value={settings.notificationClickAction}
+                    onChange={(e) => set({ notificationClickAction: e.target.value as Settings["notificationClickAction"] })}
+                  >
+                    <option value="open_folder">{t("settings.notifyActionOpenFolder")}</option>
+                    <option value="open_file">{t("settings.notifyActionOpenFile")}</option>
+                    <option value="show_app">{t("settings.notifyActionShowApp")}</option>
+                    <option value="nothing">{t("settings.notifyActionNothing")}</option>
+                  </select>
                 </Row>
               </>
             )}

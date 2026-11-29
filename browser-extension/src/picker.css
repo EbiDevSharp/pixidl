@@ -46,9 +46,58 @@ h1 {
   border-bottom: 1px solid var(--border);
 }
 
+.search-row {
+  display: flex;
+  gap: 8px;
+}
+
 .search {
   position: relative;
   display: block;
+  flex: 1.5;
+  min-width: 0;
+}
+
+.exclude-input {
+  flex: 1;
+  min-width: 120px;
+}
+
+.filters-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.filter-select {
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  max-width: 165px;
+}
+
+.size-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.size-input {
+  width: 78px;
+  height: 30px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.size-sep {
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .search-icon {

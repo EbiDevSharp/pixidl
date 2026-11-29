@@ -635,8 +635,8 @@ async fn run(tools: Arc<ToolLocator>, mut ctx: JobContext) -> Result<EngineOutco
             cmd.arg("--embed-subs");
         }
     }
-    // yt-dlp enforces its own limit; we pass the stricter of per-download/global.
-    let limit = [ctx.download_limiter.rate(), ctx.global_limiter.rate()].into_iter().flatten().min();
+    // yt-dlp enforces its own limit; we pass the stricter of per-download/queue/global.
+    let limit = [ctx.download_limiter.rate(), ctx.queue_limiter.rate(), ctx.global_limiter.rate()].into_iter().flatten().min();
     if let Some(l) = limit {
         cmd.arg("--limit-rate").arg(l.to_string());
     }

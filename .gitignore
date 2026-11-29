@@ -1,16 +1,51 @@
-node_modules
+# Dependencies
+node_modules/
+
+# Build & bundle outputs
 dist/
 target/
+/target-*/
 src-tauri/target/
+src-tauri/gen/
+browser-extension/dist/
+*.exe
+*.msi
+*.dmg
+*.AppImage
+*.deb
+*.rpm
+*.zip
+*.xpi
+
+# Bundled runtime binaries (downloaded by scripts/prepare-tauri.mjs & fetch-engines.mjs)
 src-tauri/binaries/*
 !src-tauri/binaries/.gitkeep
-src-tauri/gen/
-*.log
-.DS_Store
-coverage/
-.vite/
-*.tsbuildinfo
 src-tauri/resources/bin/*
 !src-tauri/resources/bin/README.md
-/target-*/
+
+# Caches, logs, coverage & temp files
+*.log
+*.tsbuildinfo
+*.tmp
+*.bak
+*.orig
+coverage/
+.vite/
+
+# Environment & local secrets
+.env
+.env.*
+!.env.example
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# AI/worktree scratch
 .claude/worktrees/

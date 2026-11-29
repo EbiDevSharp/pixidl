@@ -158,7 +158,8 @@
     "videosSelected": "{{selected}} ji {{total}} vîdyoyan hatin hilbijartin",
     "checksum": "Koda kontrolê ya SHA-256 (bijarte)",
     "checksumPlaceholder": "Ji bo verastkirina pelê SHA-256a weşanger pêve bike",
-    "checksumInvalid": "Koda kontrolê ya SHA-256 ji 64 tîpên heksadesîmal pêk tê."
+    "checksumInvalid": "Koda kontrolê ya SHA-256 ji 64 tîpên heksadesîmal pêk tê.",
+    "addOnly": "Tenê lê zêde bike (Rawestandî)"
   },
   "details": {
     "title": "Hûrguliyên daxistinê",
@@ -237,7 +238,10 @@
     "deleteBody_other": "“{{name}}” dê were jêbirin. {{count}} daxistinên wê dê herin rêza sereke.",
     "menu": "Çalakiyên rêzê",
     "moveTo": "Bibe rêzê",
-    "moved": "Hat birin bo {{name}}"
+    "moved": "Hat birin bo {{name}}",
+    "speedLimit": "Sînorê lezê (MB/s)",
+    "speedLimitHint": "Vala = bêsînor. Sînorê giştî hîn jî derbasdar e.",
+    "schedule": "Bernameya rêzê"
   },
   "bulk": {
     "toolbar": "Daxistinên hilbijartî",
@@ -284,7 +288,9 @@
     "downloads_one": "{{count}} daxistin",
     "downloads_other": "{{count}} daxistin",
     "limit": "Sînorê lezê",
-    "noLimit": "Bêsînor"
+    "noLimit": "Bêsînor",
+    "customLimit": "Sînorê taybet",
+    "customUnit": "Yekîne"
   },
   "settings": {
     "title": "Mîheng",
@@ -405,7 +411,21 @@
     "ytdlpAutoUpdateDesc": "YouTube gelek caran diguhere. Rojê carekê li guhertoyeke nû ya yt-dlp bigere û saz bike.",
     "cookiesBrowser": "Cookieyên gerokê bi kar bîne",
     "cookiesBrowserDesc": "Ji bo vîdyoyên ku hesabekî têketî dixwazin, an dema ku YouTube dixwaze tu piştrast bikî ku tu ne bot î. Firefox herî baş dixebite; divê Chrome û Edge girtî bin.",
-    "cookiesNone": "Cookieyan bi kar neyne"
+    "cookiesNone": "Cookieyan bi kar neyne",
+    "proxyInvalid": "URL-yek derbasdar a http://, https:// an socks5:// binivîse.",
+    "speedUnit": "Yekîneya nîşandana lezê",
+    "speedUnitDesc": "Hilbijêre ka leza veguhastinê çawa di bernameyê de xuya bibe.",
+    "speedUnitBytesBinary": "MB/s — Baytên binary (1024)",
+    "speedUnitBytesDecimal": "MB/s — Baytên dehanî (1000)",
+    "speedUnitBytesIec": "MiB/s — Baytên IEC (1024)",
+    "speedUnitBitsDecimal": "Mbps — Bîtên dehanî (1000)",
+    "speedUnitBitsBinary": "Mibps — Bîtên binary (1024)",
+    "notifyClickAction": "Dema li ser agahdariya qediyayî bê tikandin",
+    "notifyClickActionDesc": "Çalakiya ku dema li ser agahdariya daxistina qediyayî tê tikandin.",
+    "notifyActionOpenFolder": "Peldanka daxistinê veke",
+    "notifyActionOpenFile": "Pelê daxistî veke",
+    "notifyActionShowApp": "Pencereya pixidl nîşan bide",
+    "notifyActionNothing": "Tiştekî neke"
   },
   "days": {
     "0": "Duşem",

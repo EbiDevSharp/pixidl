@@ -1,10 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowDown, ArrowUp, Check, Gauge } from "lucide-react";
 import { useDownloads } from "../stores/downloads";
 import { useSettings } from "../stores/settings";
 import { formatSpeed } from "../lib/format";
-import { Menu } from "./Menu";
 
 const LIMITS = [null, 256 * 1024, 512 * 1024, 1024 ** 2, 2 * 1024 ** 2, 5 * 1024 ** 2, 10 * 1024 ** 2];
 
@@ -25,8 +24,55 @@ export function StatusBar() {
   }, [byId]);
   const settings = useSettings((s) => s.settings);
   const update = useSettings((s) => s.update);
+  const speedUnit = settings?.speedUnit ?? "bytes_binary";
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [customVal, setCustomVal] = useState("");
+  const [customUnit, setCustomUnit] = useState<"kb" | "mb">("mb");
+  const popRef = useRef<HTMLDivElement>(null);
   const limit = settings?.globalSpeedLimitBps ?? null;
+
+  useEffect(() => {
+    if (!menu) return;
+    if (limit) {
+      if (limit >= 1024 * 1024 && limit % (1024 * 1024) === 0) {
+        setCustomVal(String(limit / (1024 * 1024)));
+        setCustomUnit("mb");
+      } else {
+        setCustomVal(String(Math.round((limit / 1024) * 10) / 10));
+        setCustomUnit("kb");
+      }
+    } else {
+      setCustomVal("");
+    }
+    const onDown = (e: MouseEvent) => {
+      if (popRef.current && !popRef.current.contains(e.target as Node)) setMenu(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenu(null);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menu, limit]);
+
+  const applyCustom = () => {
+    const v = Number.parseFloat(customVal.replace(",", "."));
+    if (!Number.isFinite(v) || v <= 0) {
+      void update({ globalSpeedLimitBps: null });
+    } else {
+      const mult = customUnit === "mb" ? 1024 * 1024 : 1024;
+      void update({ globalSpeedLimitBps: Math.round(v * mult) });
+    }
+    setMenu(null);
+  };
+
+  const posStyle = menu
+    ? { left: Math.max(8, Math.min(menu.x, window.innerWidth - 286)), bottom: Math.max(44, window.innerHeight - menu.y) }
+    : undefined;
+
   return (
     <footer className="statusbar" aria-live="off">
       <span>{t("statusbar.downloads", { count: total })}</span>
@@ -36,32 +82,64 @@ export function StatusBar() {
       <button
         className={`sb-limit ${limit ? "on" : ""}`}
         aria-haspopup="menu"
+        aria-expanded={!!menu}
         title={t("statusbar.limit")}
         onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
-          setMenu({ x: r.left, y: r.top - 8 - 7 * 34 - 40 });
+          setMenu((cur) => (cur ? null : { x: r.left, y: r.top - 8 }));
         }}
       >
         <Gauge aria-hidden="true" />
-        {limit ? formatSpeed(limit, i18n.language) : t("statusbar.noLimit")}
+        {limit ? formatSpeed(limit, i18n.language, speedUnit) : t("statusbar.noLimit")}
       </button>
-      <span title={t("statusbar.down")}><ArrowDown aria-hidden="true" />{formatSpeed(down, i18n.language)}</span>
-      <span title={t("statusbar.up")}><ArrowUp aria-hidden="true" />{formatSpeed(up, i18n.language)}</span>
+      <span title={t("statusbar.down")}><ArrowDown aria-hidden="true" />{formatSpeed(down, i18n.language, speedUnit)}</span>
+      <span title={t("statusbar.up")}><ArrowUp aria-hidden="true" />{formatSpeed(up, i18n.language, speedUnit)}</span>
       {menu && (
-        <Menu
-          x={menu.x}
-          y={menu.y}
-          label={t("statusbar.limit")}
-          onClose={() => setMenu(null)}
-          entries={[
-            { heading: t("statusbar.limit") },
-            ...LIMITS.map((l) => ({
-              label: l ? formatSpeed(l, i18n.language) : t("settings.unlimited"),
-              icon: l === limit ? <Check /> : <span style={{ width: 16, display: "inline-block" }} />,
-              onSelect: () => void update({ globalSpeedLimitBps: l }),
-            })),
-          ]}
-        />
+        <div ref={popRef} className="menu sb-popover" role="menu" aria-label={t("statusbar.limit")} style={posStyle}>
+          <div className="menu-label">{t("statusbar.limit")}</div>
+          {LIMITS.map((l) => (
+            <button
+              key={String(l)}
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                void update({ globalSpeedLimitBps: l });
+                setMenu(null);
+              }}
+            >
+              {l === limit ? <Check /> : <span style={{ width: 16, display: "inline-block" }} />}
+              <span>{l ? formatSpeed(l, i18n.language, speedUnit) : t("settings.unlimited")}</span>
+            </button>
+          ))}
+          <hr />
+          <div className="menu-label">{t("statusbar.customLimit")}</div>
+          <form
+            className="sb-custom"
+            onSubmit={(e) => {
+              e.preventDefault();
+              applyCustom();
+            }}
+          >
+            <input
+              className="input"
+              inputMode="decimal"
+              placeholder={t("settings.unlimited")}
+              aria-label={t("statusbar.customLimit")}
+              value={customVal}
+              onChange={(e) => setCustomVal(e.target.value)}
+            />
+            <select
+              className="select"
+              aria-label={t("statusbar.customUnit")}
+              value={customUnit}
+              onChange={(e) => setCustomUnit(e.target.value as "kb" | "mb")}
+            >
+              <option value="kb">KB/s</option>
+              <option value="mb">MB/s</option>
+            </select>
+            <button type="submit" className="btn sm primary">{t("actions.save")}</button>
+          </form>
+        </div>
       )}
     </footer>
   );

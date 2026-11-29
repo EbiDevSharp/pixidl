@@ -4,14 +4,15 @@
 Tauri 2, Rust and React.
 
 
-- **HTTP/HTTPS** downloads with resume (Range + If-Range validation), up to 16
+- **HTTP/HTTPS** downloads with resume (Range + If-Range validation), up to 32
   parallel connections per file, crash-safe segment state, disk-space checks
 - **Torrents and magnet links** (librqbit): metadata, file selection, real peer
   and speed statistics, pause/resume
 - **Video/site downloads** through **yt-dlp**: metadata, thumbnail, quality presets,
   audio-only, real progress
-- **Queue**: simultaneous-download limit, priorities, reordering, per-download
-  and global speed limits, retries with backoff, time-window scheduler
+- **Queues**: multiple custom queues with per-queue concurrency, speed limits,
+  and independent time-window schedulers, plus global/per-download speed limits
+  (including custom taskbar limits) and retries with backoff
 - **Browser extension** for Chrome, Edge, Brave and Firefox, installed from the
   app's *Browser extension* page:
   - a small download button appears next to selected links (transparent until you
@@ -30,8 +31,9 @@ Tauri 2, Rust and React.
   ones to add. Optional **SHA-256 verification** after download
 - **Persistence and recovery**: SQLite with migrations; interrupted downloads
   resume from the bytes already on disk after a restart or crash
-- System tray, notifications, optional clipboard detection, history, search,
-  filters, categories, light/dark themes, English and Persian (RTL)
+- System tray, clickable Windows notifications (configurable action), selectable
+  speed units (MB/s, MiB/s, Mbps, Mibps), optional clipboard detection, history,
+  search, filters, categories, light/dark themes, and 12 languages (including RTL)
 
 <img width="1202" height="782" alt="pixidl screenshot" src="https://github.com/user-attachments/assets/bbfef742-e038-4405-85c7-1bc30b7add9d" />
 

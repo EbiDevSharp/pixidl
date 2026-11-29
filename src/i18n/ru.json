@@ -158,7 +158,8 @@
     "videosSelected": "Выбрано видео: {{selected}} из {{total}}",
     "checksum": "Контрольная сумма SHA-256 (необязательно)",
     "checksumPlaceholder": "Вставьте SHA-256 от издателя, чтобы проверить файл",
-    "checksumInvalid": "Контрольная сумма SHA-256 состоит из 64 шестнадцатеричных символов."
+    "checksumInvalid": "Контрольная сумма SHA-256 состоит из 64 шестнадцатеричных символов.",
+    "addOnly": "Только добавить (На паузе)"
   },
   "details": {
     "title": "Сведения о загрузке",
@@ -239,7 +240,10 @@
     "deleteBody_other": "Очередь «{{name}}» будет удалена. {{count}} загрузки из неё перейдут в основную очередь.",
     "menu": "Действия с очередью",
     "moveTo": "Переместить в очередь",
-    "moved": "Перемещено в «{{name}}»"
+    "moved": "Перемещено в «{{name}}»",
+    "speedLimit": "Ограничение скорости (МБ/с)",
+    "speedLimitHint": "Пусто = без ограничений. Глобальный лимит сохраняется.",
+    "schedule": "Расписание очереди"
   },
   "bulk": {
     "toolbar": "Выбранные загрузки",
@@ -294,7 +298,9 @@
     "downloads_many": "{{count}} загрузок",
     "downloads_other": "{{count}} загрузки",
     "limit": "Ограничение скорости",
-    "noLimit": "Без ограничений"
+    "noLimit": "Без ограничений",
+    "customLimit": "Свой лимит",
+    "customUnit": "Единица"
   },
   "settings": {
     "title": "Настройки",
@@ -415,7 +421,21 @@
     "ytdlpAutoUpdateDesc": "YouTube часто меняется. Раз в день проверять наличие новой версии yt-dlp и устанавливать её.",
     "cookiesBrowser": "Использовать файлы cookie из браузера",
     "cookiesBrowserDesc": "Для видео, требующих входа в аккаунт, или если YouTube просит подтвердить, что вы не робот. Лучше всего работает Firefox; Chrome и Edge должны быть закрыты.",
-    "cookiesNone": "Не использовать файлы cookie"
+    "cookiesNone": "Не использовать файлы cookie",
+    "proxyInvalid": "Введите корректный URL http://, https:// или socks5://.",
+    "speedUnit": "Единица отображения скорости",
+    "speedUnitDesc": "Выберите формат отображения скорости передачи данных.",
+    "speedUnitBytesBinary": "MB/s — Двоичные байты (1024)",
+    "speedUnitBytesDecimal": "MB/s — Десятичные байты (1000)",
+    "speedUnitBytesIec": "MiB/s — Байты IEC (1024)",
+    "speedUnitBitsDecimal": "Mbps — Десятичные биты (1000)",
+    "speedUnitBitsBinary": "Mibps — Двоичные биты (1024)",
+    "notifyClickAction": "При клике по уведомлению о завершении",
+    "notifyClickActionDesc": "Действие при нажатии на уведомление о завершённой загрузке.",
+    "notifyActionOpenFolder": "Открыть папку загрузки",
+    "notifyActionOpenFile": "Открыть загруженный файл",
+    "notifyActionShowApp": "Показать окно pixidl",
+    "notifyActionNothing": "Ничего не делать"
   },
   "days": {
     "0": "Пн",

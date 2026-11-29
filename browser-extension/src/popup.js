@@ -209,9 +209,11 @@ async function main() {
   if (Number.isInteger(tabParam) && tabParam >= 0) tab = await api.tabs.get(tabParam).catch(() => null);
   if (!tab) [tab] = await api.tabs.query({ active: true, currentWindow: true });
   const pageOk = isHttpUrl(tab?.url);
+  $("select-area").disabled = !pageOk;
   $("all-links").disabled = !pageOk;
   $("send-page").disabled = !pageOk;
   $("review").addEventListener("click", () => openFromBackground("pixidl:reviewDetected"));
+  $("select-area").addEventListener("click", () => openFromBackground("pixidl:selectArea"));
   $("all-links").addEventListener("click", () => openFromBackground("pixidl:allLinks"));
   $("send-page").addEventListener("click", sendPage);
   $("capture").addEventListener("change", async () => {

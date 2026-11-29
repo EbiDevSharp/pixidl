@@ -426,5 +426,74 @@
   },
   "connHintInstall": {
     "message": "Install the pixidl app, or open it if it is already installed."
+  },
+  "menuAddLinkPaused": {
+    "message": "Add link to pixidl (paused)"
+  },
+  "addPaused": {
+    "message": "Add paused"
+  },
+  "startPausedLabel": {
+    "message": "Add downloads paused"
+  },
+  "startPausedHint": {
+    "message": "Add links to pixidl without starting the download right away."
+  },
+  "filterExcludePlaceholder": {
+    "message": "Exclude (e.g. x86, sample)…"
+  },
+  "filterExt": {
+    "message": "Filter by extension"
+  },
+  "filterAllExt": {
+    "message": "All extensions"
+  },
+  "filterHost": {
+    "message": "Filter by host"
+  },
+  "filterAllHosts": {
+    "message": "All hosts"
+  },
+  "filterMinMb": {
+    "message": "Min MB"
+  },
+  "filterMaxMb": {
+    "message": "Max MB"
+  },
+  "filterSort": {
+    "message": "Sort links"
+  },
+  "sortDefault": {
+    "message": "Default order"
+  },
+  "sortNameAsc": {
+    "message": "Name (A–Z)"
+  },
+  "sortNameDesc": {
+    "message": "Name (Z–A)"
+  },
+  "sortSizeDesc": {
+    "message": "Largest first"
+  },
+  "sortSizeAsc": {
+    "message": "Smallest first"
+  },
+  "clearFilters": {
+    "message": "Reset filters"
+  },
+  "selectInvert": {
+    "message": "Invert"
+  },
+  "menuSelectArea": {
+    "message": "Select area to download links"
+  },
+  "selectAreaButton": {
+    "message": "Select area"
+  },
+  "areaSelectHint": {
+    "message": "Drag a box over links to select · Esc to cancel"
+  },
+  "noLinksInArea": {
+    "message": "No downloadable links found in the selected area."
   }
 }

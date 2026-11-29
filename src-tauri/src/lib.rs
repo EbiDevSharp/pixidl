@@ -21,7 +21,7 @@ use std::sync::Arc;
 use base64::Engine as _;
 use pixidl_core::bridge::BridgeServer;
 use pixidl_core::manager::{AddSource, DownloadManager, ManagerConfig};
-use pixidl_core::settings::CloseBehavior;
+use pixidl_core::settings::{CloseBehavior, NotificationAction};
 use pixidl_core::types::{AddDownloadRequest, ManagerEvent};
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 use tauri_plugin_notification::NotificationExt;
@@ -45,6 +45,68 @@ fn notify(app: &AppHandle, title: &str, body: &str) {
     }
 }
 
+#[cfg(windows)]
+fn xml_escape(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&apos;")
+}
+
+/// Shows a desktop notification for a completed download. On Windows, when the
+/// user configured `OpenFolder` or `OpenFile`, uses a protocol-activated Toast
+/// so clicking the notification opens the target folder or file directly.
+fn notify_completed(app: &AppHandle, title: &str, download: &pixidl_core::types::Download, action: NotificationAction) {
+    if window_is_active(app) {
+        return;
+    }
+    #[cfg(windows)]
+    {
+        let launch_uri = match action {
+            NotificationAction::OpenFolder => url::Url::from_directory_path(&download.save_dir).ok().map(|u| u.to_string()),
+            NotificationAction::OpenFile => url::Url::from_file_path(download.full_path()).ok().map(|u| u.to_string()),
+            NotificationAction::ShowApp | NotificationAction::Nothing => None,
+        };
+        if let Some(uri) = launch_uri {
+            let xml = format!(
+                "<toast activationType=\"protocol\" launch=\"{launch}\"><visual><binding template=\"ToastGeneric\"><text>{title}</text><text>{body}</text></binding></visual></toast>",
+                launch = xml_escape(&uri),
+                title = xml_escape(title),
+                body = xml_escape(&download.filename),
+            );
+            let app_clone = app.clone();
+            let title_s = title.to_string();
+            let body_s = download.filename.clone();
+            std::thread::spawn(move || {
+                use std::os::windows::process::CommandExt;
+                const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+                let ps = concat!(
+                    "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null; ",
+                    "[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] > $null; ",
+                    "$doc = New-Object Windows.Data.Xml.Dom.XmlDocument; ",
+                    "$doc.LoadXml($env:PIXIDL_TOAST_XML); ",
+                    "$toast = [Windows.UI.Notifications.ToastNotification]::new($doc); ",
+                    "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('com.pixidl.app').Show($toast)"
+                );
+                let ok = std::process::Command::new("powershell.exe")
+                    .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps])
+                    .env("PIXIDL_TOAST_XML", &xml)
+                    .creation_flags(CREATE_NO_WINDOW)
+                    .status()
+                    .map(|s| s.success())
+                    .unwrap_or(false);
+                if !ok {
+                    let _ = app_clone.notification().builder().title(&title_s).body(&body_s).show();
+                }
+            });
+            return;
+        }
+    }
+    let _ = action;
+    notify(app, title, &download.filename);
+}
+
 /// Receives manager events: forwards them to the UI and raises desktop
 /// notifications according to the user's settings.
 fn on_manager_event(app: &AppHandle, event: ManagerEvent) {
@@ -55,7 +117,7 @@ fn on_manager_event(app: &AppHandle, event: ManagerEvent) {
         ManagerEvent::DownloadCompleted { download } if s.notify_completed => {
             let l = labels::get();
             let title = if download.engine == pixidl_core::types::EngineKind::Torrent { &l.torrent_completed } else { &l.download_completed };
-            notify(app, title, &download.filename);
+            notify_completed(app, title, download, s.notification_click_action);
         }
         ManagerEvent::DownloadFailed { download } if s.notify_failed => {
             notify(app, &labels::get().download_failed, &format!("{} — {}", download.filename, download.error_message.clone().unwrap_or_default()));
@@ -264,6 +326,8 @@ pub fn run() {
             commands::create_queue,
             commands::rename_queue,
             commands::set_queue_max_concurrent,
+            commands::set_queue_speed_limit,
+            commands::set_queue_schedule,
             commands::delete_queue,
             commands::start_queue,
             commands::stop_queue,

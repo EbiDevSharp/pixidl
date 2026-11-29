@@ -44,6 +44,8 @@ pub struct AddItem {
     pub referrer: Option<String>,
     /// Optional engine hint (`http`, `video`, `torrent`); the app validates it.
     pub engine: Option<EngineKind>,
+    /// When true, add the download in paused state without starting it immediately.
+    pub start_paused: bool,
 }
 
 /// Which extension is talking (optional `client` field of the envelope).
@@ -131,7 +133,8 @@ fn parse_item(p: &Value) -> Result<AddItem, ProtocolError> {
         None => None,
         Some(e) => Some(EngineKind::parse(e).ok_or_else(|| ProtocolError::new(ErrorCode::InvalidPayload, "engine must be http, video or torrent"))?),
     };
-    Ok(AddItem { url: url.trim().to_string(), filename, referrer, engine })
+    let start_paused = p.get("start_paused").and_then(|v| v.as_bool()).unwrap_or(false);
+    Ok(AddItem { url: url.trim().to_string(), filename, referrer, engine, start_paused })
 }
 
 fn download_id(p: &Value) -> Result<String, ProtocolError> {
@@ -241,7 +244,7 @@ pub async fn handle(mgr: &DownloadManager, raw: &[u8]) -> Value {
     if !mgr.settings().browser_integration && env.request != Request::Ping {
         return error_response(id, &ProtocolError::new(ErrorCode::Unauthorized, "Browser integration is disabled in pixidl settings"));
     }
-    let add = |item: AddItem| AddDownloadRequest { url: item.url, filename: item.filename, referrer: item.referrer, engine: item.engine, ..Default::default() };
+    let add = |item: AddItem| AddDownloadRequest { url: item.url, filename: item.filename, referrer: item.referrer, engine: item.engine, start_paused: item.start_paused, ..Default::default() };
     let not_found = || ProtocolError::new(ErrorCode::NotFound, "Download not found");
     match env.request {
         Request::Ping => {
@@ -384,7 +387,7 @@ mod tests {
         let e = p(json!({"version":1,"type":"add_download","payload":{"url":"https://example.com/f.zip","filename":"../../x.exe","referrer":"https://example.com/page"}})).unwrap();
         assert_eq!(
             e.request,
-            Request::AddDownload(AddItem { url: "https://example.com/f.zip".into(), filename: Some("x.exe".into()), referrer: Some("https://example.com/page".into()), engine: None })
+            Request::AddDownload(AddItem { url: "https://example.com/f.zip".into(), filename: Some("x.exe".into()), referrer: Some("https://example.com/page".into()), engine: None, start_paused: false })
         );
         let e = p(json!({"version":1,"type":"add_multiple_downloads","payload":{"items":[{"url":"https://a.com/1"},{"url":"magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567"}]}})).unwrap();
         assert!(matches!(e.request, Request::AddMultiple(ref v) if v.len() == 2));

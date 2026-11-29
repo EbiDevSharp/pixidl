@@ -403,6 +403,13 @@ pub struct Queue {
     #[ts(type = "number")]
     pub sort_order: i64,
     pub created_at: String,
+    /// Optional per-queue download speed limit in bytes/s (`None` = unlimited).
+    #[serde(default)]
+    #[ts(type = "number | null")]
+    pub speed_limit_bps: Option<u64>,
+    /// Optional per-queue time-window schedule.
+    #[serde(default)]
+    pub schedule: crate::settings::ScheduleSettings,
 }
 
 impl Queue {

@@ -28,12 +28,13 @@ pub fn validate_url(input: &str) -> Result<url::Url> {
     }
     let url = url::Url::parse(input).map_err(|e| DownloadError::invalid_url("Invalid URL").with_detail(e.to_string()))?;
     match url.scheme() {
-        "http" | "https" | "ftp" => {
+        "http" | "https" => {
             if url.host_str().is_none_or(|h| h.is_empty()) {
                 return Err(DownloadError::invalid_url("URL has no host"));
             }
             Ok(url)
         }
+        "ftp" => Err(DownloadError::invalid_url("FTP downloads are not supported in this version")),
         "magnet" => {
             let has_xt = url.query_pairs().any(|(k, v)| k == "xt" && v.starts_with("urn:btih:") || k == "xt" && v.starts_with("urn:btmh:"));
             if !has_xt {
@@ -421,7 +422,7 @@ mod tests {
     #[test]
     fn url_validation() {
         assert!(validate_url("https://example.com/a.zip").is_ok());
-        assert!(validate_url("ftp://example.com/a.zip").is_ok());
+        assert!(validate_url("ftp://example.com/a.zip").is_err());
         assert!(validate_url("magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567").is_ok());
         assert!(validate_url("magnet:?dn=nohash").is_err());
         assert!(validate_url("file:///etc/passwd").is_err());

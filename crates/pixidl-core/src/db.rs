@@ -14,7 +14,11 @@ use crate::settings::Settings;
 use crate::types::*;
 
 fn migrations() -> Migrations<'static> {
-    Migrations::new(vec![M::up(include_str!("../migrations/0001_initial.sql")), M::up(include_str!("../migrations/0002_queues.sql"))])
+    Migrations::new(vec![
+        M::up(include_str!("../migrations/0001_initial.sql")),
+        M::up(include_str!("../migrations/0002_queues.sql")),
+        M::up(include_str!("../migrations/0003_queue_options.sql")),
+    ])
 }
 
 /// One segment of a multi-connection HTTP download.
@@ -68,6 +72,11 @@ pub struct Validators {
 }
 
 fn row_to_queue(r: &Row<'_>) -> rusqlite::Result<Queue> {
+    let sched_json: Option<String> = r.get(7)?;
+    let schedule = sched_json
+        .as_deref()
+        .and_then(|s| serde_json::from_str::<crate::settings::ScheduleSettings>(s).ok())
+        .unwrap_or_default();
     Ok(Queue {
         id: r.get(0)?,
         name: r.get(1)?,
@@ -75,6 +84,8 @@ fn row_to_queue(r: &Row<'_>) -> rusqlite::Result<Queue> {
         running: r.get::<_, i64>(3)? != 0,
         sort_order: r.get(4)?,
         created_at: r.get(5)?,
+        speed_limit_bps: r.get::<_, Option<i64>>(6)?.filter(|v| *v > 0).map(|v| v as u64),
+        schedule,
     })
 }
 
@@ -323,28 +334,30 @@ impl Db {
 
     pub fn queues(&self) -> Result<Vec<Queue>> {
         let c = self.conn.lock();
-        let mut st = c.prepare("SELECT id, name, max_concurrent, running, sort_order, created_at FROM queues ORDER BY sort_order, created_at")?;
+        let mut st = c.prepare("SELECT id, name, max_concurrent, running, sort_order, created_at, speed_limit_bps, schedule_json FROM queues ORDER BY sort_order, created_at")?;
         let rows = st.query_map([], row_to_queue)?.collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(rows)
     }
 
     pub fn get_queue(&self, id: &str) -> Result<Option<Queue>> {
         let c = self.conn.lock();
-        Ok(c.query_row("SELECT id, name, max_concurrent, running, sort_order, created_at FROM queues WHERE id=?1", [id], row_to_queue).optional()?)
+        Ok(c.query_row("SELECT id, name, max_concurrent, running, sort_order, created_at, speed_limit_bps, schedule_json FROM queues WHERE id=?1", [id], row_to_queue).optional()?)
     }
 
     pub fn insert_queue(&self, q: &Queue) -> Result<()> {
+        let sched = serde_json::to_string(&q.schedule).ok();
         self.conn.lock().execute(
-            "INSERT INTO queues (id, name, max_concurrent, running, sort_order, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![q.id, q.name, q.max_concurrent, q.running, q.sort_order, q.created_at],
+            "INSERT INTO queues (id, name, max_concurrent, running, sort_order, created_at, speed_limit_bps, schedule_json) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![q.id, q.name, q.max_concurrent, q.running, q.sort_order, q.created_at, q.speed_limit_bps.map(|v| v as i64), sched],
         )?;
         Ok(())
     }
 
     pub fn update_queue(&self, q: &Queue) -> Result<()> {
+        let sched = serde_json::to_string(&q.schedule).ok();
         self.conn.lock().execute(
-            "UPDATE queues SET name=?2, max_concurrent=?3, running=?4, sort_order=?5 WHERE id=?1",
-            params![q.id, q.name, q.max_concurrent, q.running, q.sort_order],
+            "UPDATE queues SET name=?2, max_concurrent=?3, running=?4, sort_order=?5, speed_limit_bps=?6, schedule_json=?7 WHERE id=?1",
+            params![q.id, q.name, q.max_concurrent, q.running, q.sort_order, q.speed_limit_bps.map(|v| v as i64), sched],
         )?;
         Ok(())
     }
@@ -608,7 +621,7 @@ mod tests {
     fn migrations_are_valid() {
         assert!(migrations().validate().is_ok());
         let db = Db::open_in_memory().unwrap();
-        assert_eq!(db.schema_version().unwrap(), 2);
+        assert_eq!(db.schema_version().unwrap(), 3);
     }
 
     #[test]
@@ -632,7 +645,7 @@ mod tests {
     #[test]
     fn queue_crud() {
         let db = Db::open_in_memory().unwrap();
-        let mut q = Queue { id: "q1".into(), name: "Night".into(), max_concurrent: 1, running: true, sort_order: db.next_queue_sort_order().unwrap(), created_at: now() };
+        let mut q = Queue { id: "q1".into(), name: "Night".into(), max_concurrent: 1, running: true, sort_order: db.next_queue_sort_order().unwrap(), created_at: now(), speed_limit_bps: None, schedule: Default::default() };
         db.insert_queue(&q).unwrap();
         q.running = false;
         q.max_concurrent = 4;

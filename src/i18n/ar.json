@@ -158,7 +158,8 @@
     "videosSelected": "الفيديوهات المحددة: {{selected}} من {{total}}",
     "checksum": "المجموع الاختباري SHA-256 (اختياري)",
     "checksumPlaceholder": "الصق قيمة SHA-256 التي نشرها الناشر للتحقق من الملف",
-    "checksumInvalid": "يتكون المجموع الاختباري SHA-256 من 64 حرفًا ست عشريًا."
+    "checksumInvalid": "يتكون المجموع الاختباري SHA-256 من 64 حرفًا ست عشريًا.",
+    "addOnly": "إضافة فقط (متوقف)"
   },
   "details": {
     "title": "تفاصيل التنزيل",
@@ -241,7 +242,10 @@
     "deleteBody_other": "سيتم حذف «{{name}}» ونقل {{count}} تنزيل منها إلى قائمة الانتظار الرئيسية.",
     "menu": "إجراءات قائمة الانتظار",
     "moveTo": "نقل إلى قائمة انتظار",
-    "moved": "تم النقل إلى «{{name}}»"
+    "moved": "تم النقل إلى «{{name}}»",
+    "speedLimit": "حد السرعة (MB/s)",
+    "speedLimitHint": "فارغ = غير محدود. يظل الحد العام سارياً.",
+    "schedule": "جدولة القائمة"
   },
   "bulk": {
     "toolbar": "التنزيلات المحددة",
@@ -304,7 +308,9 @@
     "downloads_many": "{{count}} تنزيلًا",
     "downloads_other": "{{count}} تنزيل",
     "limit": "حد السرعة",
-    "noLimit": "بلا حد"
+    "noLimit": "بلا حد",
+    "customLimit": "حد مخصص",
+    "customUnit": "الوحدة"
   },
   "settings": {
     "title": "الإعدادات",
@@ -425,7 +431,21 @@
     "ytdlpAutoUpdateDesc": "يتغير YouTube كثيرًا. يتم التحقق من وجود إصدار جديد من yt-dlp مرة يوميًا وتثبيته.",
     "cookiesBrowser": "استخدام ملفات تعريف الارتباط من المتصفح",
     "cookiesBrowserDesc": "للفيديوهات التي تتطلب تسجيل الدخول بحساب، أو عندما يطلب YouTube تأكيد أنك لست روبوتًا. يعمل Firefox بشكل أفضل، ويجب إغلاق Chrome وEdge.",
-    "cookiesNone": "عدم استخدام ملفات تعريف الارتباط"
+    "cookiesNone": "عدم استخدام ملفات تعريف الارتباط",
+    "proxyInvalid": "أدخل عنوان http:// أو https:// أو socks5:// صالحاً.",
+    "speedUnit": "وحدة عرض السرعة",
+    "speedUnitDesc": "اختر كيفية عرض سرعات النقل في التطبيق.",
+    "speedUnitBytesBinary": "MB/s — بايت ثنائي (1024)",
+    "speedUnitBytesDecimal": "MB/s — بايت عشري (1000)",
+    "speedUnitBytesIec": "MiB/s — بايت IEC ثنائي (1024)",
+    "speedUnitBitsDecimal": "Mbps — بت عشري (1000)",
+    "speedUnitBitsBinary": "Mibps — بت ثنائي (1024)",
+    "notifyClickAction": "عند النقر على إشعار الاكتمال",
+    "notifyClickActionDesc": "الإجراء الذي يتم تنفيذه عند النقر على إشعار اكتمال التنزيل.",
+    "notifyActionOpenFolder": "فتح مجلد التنزيل",
+    "notifyActionOpenFile": "فتح الملف",
+    "notifyActionShowApp": "إظهار نافذة pixidl",
+    "notifyActionNothing": "عدم فعل شيء"
   },
   "days": {
     "0": "الاثنين",

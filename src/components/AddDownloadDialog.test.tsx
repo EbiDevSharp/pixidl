@@ -170,7 +170,7 @@ describe("AddDownloadDialog", () => {
   it("adds to the chosen queue (defaulting to the queue being viewed)", async () => {
     vi.mocked(api.inspectUrl).mockResolvedValue(inspection());
     vi.mocked(api.addDownload).mockResolvedValue({ filename: "file.zip" } as never);
-    useQueues.setState({ queues: [{ id: "main", name: "", maxConcurrent: 20, running: true, sortOrder: 0, createdAt: "" }, { id: "night", name: "Night", maxConcurrent: 1, running: true, sortOrder: 1, createdAt: "" }] });
+    useQueues.setState({ queues: [{ id: "main", name: "", maxConcurrent: 20, running: true, sortOrder: 0, createdAt: "", speedLimitBps: null, schedule: { enabled: false, startTime: "23:00", stopTime: "07:00", days: [0, 1, 2, 3, 4, 5, 6], afterQueue: "nothing" as const } }, { id: "night", name: "Night", maxConcurrent: 1, running: true, sortOrder: 1, createdAt: "", speedLimitBps: null, schedule: { enabled: false, startTime: "23:00", stopTime: "07:00", days: [0, 1, 2, 3, 4, 5, 6], afterQueue: "nothing" as const } }] });
     useUi.setState({ scope: { kind: "queue", id: "night" }, addDialog: { open: true, url: "https://example.com/file.zip", engine: null } });
     render(<AddDownloadDialog />);
     await waitFor(() => expect(screen.getByDisplayValue("file.zip")).toBeInTheDocument());

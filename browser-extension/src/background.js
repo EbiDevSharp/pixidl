@@ -29,10 +29,12 @@ const PICKER_TTL_MS = 5 * 60 * 1000;
 
 const MENU = Object.freeze({
   link: "pixidl-download-link",
+  linkPaused: "pixidl-add-link-paused",
   media: "pixidl-download-media",
   selection: "pixidl-download-selection",
   page: "pixidl-send-page",
   allLinks: "pixidl-all-links",
+  selectArea: "pixidl-select-area",
 });
 
 const isFirefox = typeof api.runtime.getBrowserInfo === "function";
@@ -45,10 +47,12 @@ async function setupMenus() {
   await api.contextMenus.removeAll();
   const items = [
     { id: MENU.link, title: t("menuDownloadLink"), contexts: ["link"] },
+    { id: MENU.linkPaused, title: t("menuAddLinkPaused"), contexts: ["link"] },
     { id: MENU.media, title: t("menuDownloadMedia"), contexts: ["video", "audio", "image"] },
     { id: MENU.selection, title: t("menuDownloadSelection"), contexts: ["selection"] },
     { id: MENU.page, title: t("menuSendPage"), contexts: ["page"] },
     { id: MENU.allLinks, title: t("menuAllLinks"), contexts: ["page"] },
+    { id: MENU.selectArea, title: t("menuSelectArea"), contexts: ["page"] },
   ];
   for (const item of items) api.contextMenus.create(item, () => void api.runtime.lastError);
 }
@@ -154,10 +158,11 @@ async function report(tabId, ok, text) {
 }
 
 /** add_download for one URL; returns `{success, text}` with a localized outcome. */
-async function addOne(rawUrl, { referrer, engine } = {}) {
+async function addOne(rawUrl, { referrer, engine, startPaused } = {}) {
   const url = supportedUrl(rawUrl);
   if (!url) return { success: false, text: t("errInvalidUrl") };
-  const resp = await send("add_download", buildItem(url, { referrer, engine }));
+  const paused = startPaused ?? (await loadSettings()).startPaused;
+  const resp = await send("add_download", buildItem(url, { referrer, engine, startPaused: paused }));
   if (!resp.success) return { success: false, code: resp.error.code, text: errorText(resp.error) };
   return { success: true, text: t("sentOne", [resp.filename || url]) };
 }
@@ -259,6 +264,23 @@ async function openAllLinks(tabId) {
   return openPicker(links, { pageUrl: tab.url, title: data?.title || tab.title });
 }
 
+async function startAreaSelect(tabId) {
+  try {
+    const ok = await api.tabs.sendMessage(tabId, { type: "pixidl:startAreaSelect" }, { frameId: 0 });
+    if (ok === true) return;
+  } catch {
+    // Content script not injected yet on this tab; try injecting once.
+    try {
+      await api.scripting.executeScript({ target: { tabId }, files: ["content.js"] });
+      const ok = await api.tabs.sendMessage(tabId, { type: "pixidl:startAreaSelect" }, { frameId: 0 });
+      if (ok === true) return;
+    } catch {
+      // Restricted browser page.
+    }
+  }
+  return report(tabId, false, t("errCannotAccessPage"));
+}
+
 async function openDetected(tabId) {
   const tab = await api.tabs.get(tabId);
   let detected = null;
@@ -306,6 +328,10 @@ api.contextMenus.onClicked.addListener(async (info, tab) => {
       const r = await addOne(info.linkUrl, { referrer });
       return report(tabId, r.success, r.text);
     }
+    case MENU.linkPaused: {
+      const r = await addOne(info.linkUrl, { referrer, startPaused: true });
+      return report(tabId, r.success, r.text);
+    }
     case MENU.media: {
       const r = await addOne(info.srcUrl, { referrer });
       return report(tabId, r.success, r.text);
@@ -316,6 +342,8 @@ api.contextMenus.onClicked.addListener(async (info, tab) => {
     }
     case MENU.allLinks:
       return tabId != null ? openAllLinks(tabId) : undefined;
+    case MENU.selectArea:
+      return tabId != null ? startAreaSelect(tabId) : undefined;
     case MENU.selection:
       return tabId != null ? selectionFromMenu(info, tab) : undefined;
     default:
@@ -418,6 +446,10 @@ async function handleMessage(msg, sender) {
       if (!fromExtensionPage(sender) || !Number.isInteger(msg.tabId)) return null;
       await openDetected(msg.tabId);
       return { success: true };
+    case "pixidl:selectArea":
+      if (!fromExtensionPage(sender) || !Number.isInteger(msg.tabId)) return null;
+      await startAreaSelect(msg.tabId);
+      return { success: true };
     case "pixidl:allLinks":
       if (!fromExtensionPage(sender) || !Number.isInteger(msg.tabId)) return null;
       await openAllLinks(msg.tabId);
@@ -512,10 +544,10 @@ async function decide(item) {
   return { ...decision, settings };
 }
 
-function captureItem(item, url) {
+function captureItem(item, url, startPaused = false) {
   // Chromium's item.filename is the suggested name here (a full path in Firefox).
   const name = basename(item.filename) || urlFileName(url);
-  return buildItem(url, { filename: name, referrer: item.referrer });
+  return buildItem(url, { filename: name, referrer: item.referrer, startPaused });
 }
 
 async function activeTabId() {
@@ -594,7 +626,7 @@ async function captureHeld(item, suggest) {
   try {
     const decision = await decide(item);
     if (!decision.capture) return release();
-    const payload = captureItem(item, decision.url);
+    const payload = captureItem(item, decision.url, decision.settings.startPaused);
     const outcome = await offerToApp(payload, async (resp) => {
       // pixidl answered after the browser had been let go: it has the file
       // now, so stop the browser's copy if it is still running.
@@ -625,7 +657,7 @@ async function captureCreated(item) {
     return; // finished already: the browser keeps it
   }
   if ((await downloadState(item.id)) === "complete") return;
-  const payload = captureItem(item, decision.url);
+  const payload = captureItem(item, decision.url, decision.settings.startPaused);
   const outcome = await offerToApp(payload, () => {});
   const resp = outcome.timedOut ? { success: false, error: { code: "internal", message: "pixidl did not answer in time" } } : outcome.resp;
   if (resp.success) {

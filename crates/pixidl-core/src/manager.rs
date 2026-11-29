@@ -74,6 +74,7 @@ struct Inner {
     settings: RwLock<Arc<Settings>>,
     client: RwLock<reqwest::Client>,
     global_limiter: Arc<RateLimiter>,
+    queue_limiters: Mutex<HashMap<String, Arc<RateLimiter>>>,
     http: Arc<HttpEngine>,
     torrent: Arc<TorrentEngine>,
     video: Arc<VideoEngine>,
@@ -104,6 +105,7 @@ impl DownloadManager {
         let tools = Arc::new(ToolLocator::new(config.tool_dirs.clone()));
         let inner = Arc::new(Inner {
             global_limiter: Arc::new(RateLimiter::new(settings.global_speed_limit_bps)),
+            queue_limiters: Mutex::new(HashMap::new()),
             settings: RwLock::new(Arc::new(settings)),
             client: RwLock::new(client),
             http: Arc::new(HttpEngine),
@@ -445,6 +447,8 @@ impl DownloadManager {
             running: true,
             sort_order: self.inner.db.next_queue_sort_order()?,
             created_at: now(),
+            speed_limit_bps: None,
+            schedule: crate::settings::ScheduleSettings::default(),
         };
         self.inner.db.insert_queue(&q)?;
         self.inner.emit_queues();
@@ -465,6 +469,27 @@ impl DownloadManager {
     pub fn set_queue_max_concurrent(&self, id: &str, max_concurrent: u32) -> Result<()> {
         let mut q = self.inner.require_queue(id)?;
         q.max_concurrent = max_concurrent.clamp(1, 20);
+        self.inner.db.update_queue(&q)?;
+        self.inner.emit_queues();
+        self.inner.wake.notify_one();
+        Ok(())
+    }
+
+    /// Per-queue download speed limit in bytes/s (`None` = unlimited). Applies live to HTTP.
+    pub fn set_queue_speed_limit(&self, id: &str, limit: Option<u64>) -> Result<()> {
+        let mut q = self.inner.require_queue(id)?;
+        q.speed_limit_bps = limit.filter(|v| *v > 0);
+        self.inner.db.update_queue(&q)?;
+        self.inner.queue_limiter(&q.id, q.speed_limit_bps);
+        self.inner.emit_queues();
+        Ok(())
+    }
+
+    /// Updates a queue's independent time-window schedule.
+    pub fn set_queue_schedule(&self, id: &str, mut schedule: crate::settings::ScheduleSettings) -> Result<()> {
+        let mut q = self.inner.require_queue(id)?;
+        crate::settings::validate_schedule(&mut schedule);
+        q.schedule = schedule;
         self.inner.db.update_queue(&q)?;
         self.inner.emit_queues();
         self.inner.wake.notify_one();
@@ -528,7 +553,7 @@ impl DownloadManager {
                 _ => {}
             }
         }
-        if !q.running {
+        if !q.running || !crate::scheduler::window_allows(&q.schedule, chrono::Local::now().naive_local()) {
             self.inner.requeue_running_in(&q.id);
         }
         self.inner.wake.notify_one();
@@ -801,6 +826,13 @@ impl Inner {
             Ok(queues) => self.sink.emit(ManagerEvent::QueuesChanged { queues }),
             Err(e) => tracing::error!(error = %e, "cannot read queues"),
         }
+    }
+
+    fn queue_limiter(&self, queue_id: &str, rate: Option<u64>) -> Arc<RateLimiter> {
+        let mut map = self.queue_limiters.lock();
+        let lim = map.entry(queue_id.to_string()).or_insert_with(|| Arc::new(RateLimiter::new(rate))).clone();
+        lim.set_rate(rate);
+        lim
     }
 
     /// Sends the running downloads of a queue back to waiting (used when the queue stops).
@@ -1215,7 +1247,8 @@ impl Inner {
             return;
         }
         let settings = self.settings();
-        let allowed = crate::scheduler::window_allows(&settings.schedule, chrono::Local::now().naive_local());
+        let now_local = chrono::Local::now().naive_local();
+        let allowed = crate::scheduler::window_allows(&settings.schedule, now_local);
         if !allowed {
             // Outside the window: send running downloads back to the queue.
             let running: Vec<String> = self.jobs.lock().iter().filter(|(_, j)| j.intent.is_none()).map(|(k, _)| k.clone()).collect();
@@ -1232,6 +1265,12 @@ impl Inner {
                 return;
             }
         };
+        // Enforce per-queue time windows: requeue running downloads of queues outside their window.
+        for q in queues.values() {
+            if q.schedule.enabled && !crate::scheduler::window_allows(&q.schedule, now_local) {
+                self.requeue_running_in(&q.id);
+            }
+        }
         // A download whose queue no longer exists counts as part of the main queue.
         let queue_of = |id: &str| if queues.contains_key(id) { id.to_string() } else { MAIN_QUEUE_ID.to_string() };
         // Running jobs per queue; a download starts only while both its queue
@@ -1252,8 +1291,11 @@ impl Inner {
                 continue;
             }
             let qid = queue_of(&d.queue_id);
-            let (queue_running, queue_max) = queues.get(&qid).map(|q| (q.running, q.max_concurrent as usize)).unwrap_or((true, usize::MAX));
-            if !queue_running {
+            let (queue_allowed, queue_max) = queues
+                .get(&qid)
+                .map(|q| (q.running && crate::scheduler::window_allows(&q.schedule, now_local), q.max_concurrent as usize))
+                .unwrap_or((true, usize::MAX));
+            if !queue_allowed {
                 // Like a paused download: does not hold back "queue finished".
                 continue;
             }
@@ -1300,6 +1342,8 @@ impl Inner {
         let progress = Arc::new(ProgressCell::default());
         progress.set(crate::engines::EngineProgress { downloaded: d.downloaded_bytes, total: d.total_bytes, ..Default::default() });
         let limiter = Arc::new(RateLimiter::new(d.speed_limit_bps));
+        let queue_limit = self.db.get_queue(&d.queue_id).ok().flatten().and_then(|q| q.speed_limit_bps);
+        let queue_limiter = self.queue_limiter(&d.queue_id, queue_limit);
         let ctx = JobContext {
             download: d.clone(),
             settings: self.settings(),
@@ -1309,6 +1353,7 @@ impl Inner {
             progress: progress.clone(),
             meta: meta_tx,
             global_limiter: self.global_limiter.clone(),
+            queue_limiter,
             download_limiter: limiter.clone(),
         };
         self.jobs.lock().insert(

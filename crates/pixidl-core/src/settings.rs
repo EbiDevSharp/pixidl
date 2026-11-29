@@ -39,6 +39,38 @@ pub enum ProxyMode {
     Manual,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum SpeedUnit {
+    /// Binary bytes/s: KB/s, MB/s (1024-based).
+    #[default]
+    BytesBinary,
+    /// Decimal bytes/s: KB/s, MB/s (1000-based).
+    BytesDecimal,
+    /// IEC binary bytes/s: KiB/s, MiB/s (1024-based).
+    BytesIec,
+    /// Decimal bits/s: Kbps, Mbps (1000-based, ×8).
+    BitsDecimal,
+    /// Binary bits/s: Kibps, Mibps (1024-based, ×8).
+    BitsBinary,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum NotificationAction {
+    /// Open the folder containing the downloaded file.
+    #[default]
+    OpenFolder,
+    /// Open the downloaded file with its default application.
+    OpenFile,
+    /// Bring the pixidl window to the front.
+    ShowApp,
+    /// Do nothing when the notification is clicked.
+    Nothing,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
@@ -48,7 +80,7 @@ pub enum AfterQueueAction {
     Shutdown,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ScheduleSettings {
@@ -116,11 +148,13 @@ pub struct Settings {
     // Appearance
     pub theme: Theme,
     pub accent_color: String,
+    pub speed_unit: SpeedUnit,
 
     // Notifications
     pub notify_completed: bool,
     pub notify_failed: bool,
     pub notify_queue_finished: bool,
+    pub notification_click_action: NotificationAction,
 
     // Browser integration
     pub browser_integration: bool,
@@ -187,9 +221,11 @@ impl Default for Settings {
             retry_delay_secs: 3,
             theme: Theme::System,
             accent_color: "#2563EB".into(),
+            speed_unit: SpeedUnit::BytesBinary,
             notify_completed: true,
             notify_failed: true,
             notify_queue_finished: true,
+            notification_click_action: NotificationAction::OpenFolder,
             browser_integration: true,
             allowed_extension_ids: Vec::new(),
             allowed_firefox_ids: Vec::new(),
@@ -226,6 +262,23 @@ pub fn default_download_dir() -> String {
 
 fn valid_hhmm(s: &str) -> bool {
     parse_hhmm(s).is_some()
+}
+
+/// Validates and normalises a `ScheduleSettings` in place.
+pub fn validate_schedule(s: &mut ScheduleSettings) -> Vec<String> {
+    let mut problems = Vec::new();
+    if !valid_hhmm(&s.start_time) {
+        problems.push("Invalid schedule start time".into());
+        s.start_time = ScheduleSettings::default().start_time;
+    }
+    if !valid_hhmm(&s.stop_time) {
+        problems.push("Invalid schedule stop time".into());
+        s.stop_time = ScheduleSettings::default().stop_time;
+    }
+    s.days.retain(|d| *d < 7);
+    s.days.sort_unstable();
+    s.days.dedup();
+    problems
 }
 
 pub fn parse_hhmm(s: &str) -> Option<(u32, u32)> {
@@ -303,17 +356,7 @@ impl Settings {
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty() && s.len() < 200 && s.chars().all(|c| c.is_ascii_alphanumeric() || "@.-_{}".contains(c)))
             .collect();
-        if !valid_hhmm(&self.schedule.start_time) {
-            problems.push("Invalid schedule start time".into());
-            self.schedule.start_time = ScheduleSettings::default().start_time;
-        }
-        if !valid_hhmm(&self.schedule.stop_time) {
-            problems.push("Invalid schedule stop time".into());
-            self.schedule.stop_time = ScheduleSettings::default().stop_time;
-        }
-        self.schedule.days.retain(|d| *d < 7);
-        self.schedule.days.sort_unstable();
-        self.schedule.days.dedup();
+        problems.extend(validate_schedule(&mut self.schedule));
         problems
     }
 

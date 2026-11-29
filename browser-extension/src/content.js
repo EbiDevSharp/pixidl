@@ -878,6 +878,166 @@ function pixidlContentScript() {
     if (changes.lastPing || SETTING_KEYS.some((key) => key in changes)) loadState();
   }
 
+  // ---- Area selection (drag a rectangle to collect links) ---------------------------
+
+  let areaCleanup = null;
+
+  function rectsIntersect(a, b) {
+    return a.width > 0 && a.height > 0 && a.left <= b.right && a.right >= b.left && a.top <= b.bottom && a.bottom >= b.top;
+  }
+
+  function startAreaSelection() {
+    if (areaCleanup) areaCleanup();
+
+    const host = document.createElement("div");
+    host.style.cssText = "position:fixed;inset:0;z-index:2147483647;cursor:crosshair;user-select:none;";
+    const shadow = host.attachShadow({ mode: "closed" });
+    const style = document.createElement("style");
+    style.textContent = `
+      .backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.14); cursor: crosshair; }
+      .hint {
+        position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+        padding: 7px 14px; border-radius: 999px;
+        background: #0f172a; color: #f8fafc; font: 500 12.5px/1.3 system-ui, -apple-system, sans-serif;
+        box-shadow: 0 6px 20px rgba(0,0,0,0.28); pointer-events: none; white-space: nowrap;
+      }
+      .box {
+        position: fixed; display: none; box-sizing: border-box;
+        border: 2px solid ${accent}; border-radius: 6px;
+        background: color-mix(in srgb, ${accent} 16%, transparent);
+        pointer-events: none;
+      }
+      .badge {
+        position: absolute; top: -24px; inset-inline-end: 0;
+        padding: 2px 8px; border-radius: 999px;
+        background: ${accent}; color: #fff; font: 600 11px/1.4 system-ui, -apple-system, sans-serif;
+        white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+      }
+    `;
+    const backdrop = document.createElement("div");
+    backdrop.className = "backdrop";
+    const hint = document.createElement("div");
+    hint.className = "hint";
+    hint.textContent = t("areaSelectHint");
+    const box = document.createElement("div");
+    box.className = "box";
+    const badge = document.createElement("span");
+    badge.className = "badge";
+    box.append(badge);
+    shadow.append(style, backdrop, hint, box);
+    (document.documentElement || document.body).append(host);
+
+    const highlighted = new Map();
+    const clearHighlights = () => {
+      for (const [el, prev] of highlighted) el.style.outline = prev;
+      highlighted.clear();
+    };
+
+    const collectInRect = (rect, doHighlight) => {
+      const candidates = document.querySelectorAll("a[href], area[href], video[src], audio[src], source[src]");
+      const raw = [];
+      const hitEls = new Set();
+      for (const el of candidates) {
+        const href = el.href || el.src;
+        if (!href) continue;
+        const r = el.getBoundingClientRect();
+        if (!rectsIntersect(r, rect)) continue;
+        const label = (el.textContent || el.title || el.getAttribute("aria-label") || "").trim().slice(0, 200);
+        raw.push({ url: href, label });
+        hitEls.add(el);
+      }
+      if (doHighlight) {
+        for (const [el, prev] of [...highlighted]) {
+          if (!hitEls.has(el)) {
+            el.style.outline = prev;
+            highlighted.delete(el);
+          }
+        }
+        for (const el of hitEls) {
+          if (!highlighted.has(el)) {
+            highlighted.set(el, el.style.outline);
+            el.style.outline = `2px solid ${accent}`;
+          }
+        }
+      }
+      return normalizeEntries(raw, { exclude: [location.href], limit: MAX_PAGE_LINKS });
+    };
+
+    let dragging = false;
+    let startX = 0;
+    let startY = 0;
+    let lastRect = null;
+
+    const cleanup = () => {
+      clearHighlights();
+      host.remove();
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("pointermove", onMove, true);
+      window.removeEventListener("pointerup", onUp, true);
+      areaCleanup = null;
+    };
+    areaCleanup = cleanup;
+
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        cleanup();
+      }
+    };
+
+    const onMove = (e) => {
+      if (!dragging) return;
+      e.preventDefault();
+      const left = Math.min(startX, e.clientX);
+      const top = Math.min(startY, e.clientY);
+      const right = Math.max(startX, e.clientX);
+      const bottom = Math.max(startY, e.clientY);
+      lastRect = { left, top, right, bottom, width: right - left, height: bottom - top };
+      box.style.display = "block";
+      box.style.left = `${left}px`;
+      box.style.top = `${top}px`;
+      box.style.width = `${lastRect.width}px`;
+      box.style.height = `${lastRect.height}px`;
+      const found = collectInRect(lastRect, true);
+      badge.textContent = String(found.length);
+    };
+
+    const onUp = (e) => {
+      if (!dragging) return;
+      dragging = false;
+      e.preventDefault();
+      const rect = lastRect;
+      cleanup();
+      if (!rect || (rect.width < 6 && rect.height < 6)) return;
+      const links = collectInRect(rect, false);
+      if (links.length === 0) {
+        showToast(false, t("noLinksInArea"));
+        return;
+      }
+      toBackground({ type: "pixidl:openPicker", links });
+    };
+
+    backdrop.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) {
+        cleanup();
+        return;
+      }
+      e.preventDefault();
+      dragging = true;
+      startX = e.clientX;
+      startY = e.clientY;
+      lastRect = { left: startX, top: startY, right: startX, bottom: startY, width: 0, height: 0 };
+    });
+    backdrop.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      cleanup();
+    });
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("pointermove", onMove, true);
+    window.addEventListener("pointerup", onUp, true);
+  }
+
   function onMessage(msg, sender, sendResponse) {
     if (sender.id !== api.runtime.id) return false;
     if (msg?.type === "pixidl:toast") {
@@ -885,6 +1045,9 @@ function pixidlContentScript() {
       sendResponse(true);
     } else if (msg?.type === "pixidl:getDetected") {
       sendResponse({ count: detected.length, links: detected });
+    } else if (msg?.type === "pixidl:startAreaSelect") {
+      startAreaSelection();
+      sendResponse(true);
     }
     return false;
   }
@@ -895,6 +1058,7 @@ function pixidlContentScript() {
     setSelectionFeature(false);
     setDetectFeature(false);
     setYouTubeFeature(false);
+    if (areaCleanup) areaCleanup();
     closeMenu();
     clearTimeout(toastTimer);
     overlay?.host.remove();

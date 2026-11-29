@@ -129,6 +129,7 @@ pub struct JobContext {
     pub progress: Arc<ProgressCell>,
     pub meta: mpsc::UnboundedSender<MetaUpdate>,
     pub global_limiter: Arc<RateLimiter>,
+    pub queue_limiter: Arc<RateLimiter>,
     pub download_limiter: Arc<RateLimiter>,
 }
 

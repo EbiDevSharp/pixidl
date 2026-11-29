@@ -219,9 +219,10 @@ fn usable_etag(etag: &str) -> bool {
 }
 
 /// Waits for rate-limit tokens, aborting if the job is stopped meanwhile.
-async fn throttle(n: u64, per: &RateLimiter, global: &RateLimiter, control: &mut watch::Receiver<Control>) -> Option<Control> {
+async fn throttle(n: u64, per: &RateLimiter, queue: &RateLimiter, global: &RateLimiter, control: &mut watch::Receiver<Control>) -> Option<Control> {
     let acquire = async {
         per.acquire(n).await;
+        queue.acquire(n).await;
         global.acquire(n).await;
     };
     tokio::select! {
@@ -469,7 +470,7 @@ async fn download_single(
             }
             Ok(Some(Ok(c))) => c,
         };
-        if throttle(chunk.len() as u64, &ctx.download_limiter, &ctx.global_limiter, &mut control).await.is_some() {
+        if throttle(chunk.len() as u64, &ctx.download_limiter, &ctx.queue_limiter, &ctx.global_limiter, &mut control).await.is_some() {
             w.push(&chunk).await.map_err(io_err)?;
             w.flush().await.map_err(io_err)?;
             return Ok(EngineOutcome::Stopped);
@@ -752,6 +753,7 @@ struct Shared {
     referrer: Option<String>,
     path: PathBuf,
     per: Arc<RateLimiter>,
+    queue: Arc<RateLimiter>,
     global: Arc<RateLimiter>,
     read_timeout: Duration,
     /// Workers currently holding an open, data-producing connection.
@@ -840,6 +842,7 @@ async fn download_segments(
         referrer: ctx.download.referrer.clone(),
         path: path.clone(),
         per: ctx.download_limiter.clone(),
+        queue: ctx.queue_limiter.clone(),
         global: ctx.global_limiter.clone(),
         read_timeout: Duration::from_secs(ctx.settings.read_timeout_secs as u64),
         streaming: streaming.clone(),
@@ -1108,7 +1111,7 @@ async fn slot_attempt(sh: &Shared, i: usize, control: &mut watch::Receiver<Contr
             Ok(Some(Ok(c))) => c,
         };
         let want = sh.table.lock().slots[i].remaining().min(chunk.len() as u64);
-        if throttle(want, &sh.per, &sh.global, control).await.is_some() {
+        if throttle(want, &sh.per, &sh.queue, &sh.global, control).await.is_some() {
             break Ok(AttemptEnd::Stopped);
         }
         // Claim under the table lock: a concurrent split may have moved our end.

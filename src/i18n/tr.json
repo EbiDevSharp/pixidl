@@ -158,7 +158,8 @@
     "videosSelected": "{{selected}} / {{total}} video seçildi",
     "checksum": "SHA-256 sağlama toplamı (isteğe bağlı)",
     "checksumPlaceholder": "Dosyayı doğrulamak için yayıncının SHA-256 değerini yapıştırın",
-    "checksumInvalid": "SHA-256 sağlama toplamı 64 onaltılık karakterden oluşur."
+    "checksumInvalid": "SHA-256 sağlama toplamı 64 onaltılık karakterden oluşur.",
+    "addOnly": "Sadece ekle (Duraklatılmış)"
   },
   "details": {
     "title": "İndirme ayrıntıları",
@@ -237,7 +238,10 @@
     "deleteBody_other": "“{{name}}” silinecek. İçindeki {{count}} indirme ana kuyruğa taşınacak.",
     "menu": "Kuyruk işlemleri",
     "moveTo": "Kuyruğa taşı",
-    "moved": "“{{name}}” kuyruğuna taşındı"
+    "moved": "“{{name}}” kuyruğuna taşındı",
+    "speedLimit": "Hız sınırı (MB/s)",
+    "speedLimitHint": "Boş = sınırsız. Genel sınır geçerliliğini korur.",
+    "schedule": "Kuyruk zamanlayıcısı"
   },
   "bulk": {
     "toolbar": "Seçili indirmeler",
@@ -284,7 +288,9 @@
     "downloads_one": "{{count}} indirme",
     "downloads_other": "{{count}} indirme",
     "limit": "Hız sınırı",
-    "noLimit": "Sınır yok"
+    "noLimit": "Sınır yok",
+    "customLimit": "Özel sınır",
+    "customUnit": "Birim"
   },
   "settings": {
     "title": "Ayarlar",
@@ -405,7 +411,21 @@
     "ytdlpAutoUpdateDesc": "YouTube sık sık değişir. Günde bir kez yeni bir yt-dlp sürümü olup olmadığını denetle ve yükle.",
     "cookiesBrowser": "Tarayıcı çerezlerini kullan",
     "cookiesBrowserDesc": "Oturum açmış bir hesap gerektiren videolar için veya YouTube bot olmadığınızı doğrulamanızı istediğinde. En iyi Firefox ile çalışır; Chrome ve Edge kapalı olmalıdır.",
-    "cookiesNone": "Çerez kullanma"
+    "cookiesNone": "Çerez kullanma",
+    "proxyInvalid": "Geçerli bir http://, https:// veya socks5:// adresi girin.",
+    "speedUnit": "Hız gösterim birimi",
+    "speedUnitDesc": "Uygulamada aktarım hızlarının nasıl gösterileceğini seçin.",
+    "speedUnitBytesBinary": "MB/s — İkili bayt (1024)",
+    "speedUnitBytesDecimal": "MB/s — Ondalık bayt (1000)",
+    "speedUnitBytesIec": "MiB/s — IEC ikili bayt (1024)",
+    "speedUnitBitsDecimal": "Mbps — Ondalık bit (1000)",
+    "speedUnitBitsBinary": "Mibps — İkili bit (1024)",
+    "notifyClickAction": "Tamamlanma bildirimine tıklandığında",
+    "notifyClickActionDesc": "Tamamlanan bir indirme bildirimine tıklandığında yapılacak işlem.",
+    "notifyActionOpenFolder": "İndirme klasörünü aç",
+    "notifyActionOpenFile": "İndirilen dosyayı aç",
+    "notifyActionShowApp": "pixidl penceresini göster",
+    "notifyActionNothing": "Hiçbir şey yapma"
   },
   "days": {
     "0": "Pzt",

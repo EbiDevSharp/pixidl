@@ -38,7 +38,7 @@ fn reply(out: &mut impl Write, v: &serde_json::Value) -> io::Result<()> {
 
 fn app_candidates() -> Vec<PathBuf> {
     let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)) else { return vec![] };
-    ["pixidl", "pixidl"]
+    ["pixidl"]
         .iter()
         .map(|n| dir.join(pixidl_core::tools::exe_name(n)))
         .filter(|p| p.is_file())

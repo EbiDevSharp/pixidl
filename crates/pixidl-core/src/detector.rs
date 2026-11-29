@@ -112,7 +112,7 @@ mod tests {
         assert_eq!(k("https://archive.org/download/x/file.zip"), EngineKind::Http);
         assert_eq!(k("https://example.com/file.zip"), EngineKind::Http);
         assert_eq!(k("https://notyoutube.com/watch"), EngineKind::Http);
-        assert_eq!(k("ftp://example.com/x.bin"), EngineKind::Http);
+        assert!(detect("ftp://example.com/x.bin").is_err());
         assert!(detect("javascript:alert(1)").is_err());
     }
 }

@@ -225,7 +225,7 @@ export function AddDownloadDialog() {
     if (ok > 0) closeAdd();
   };
 
-  const submit = async () => {
+  const submit = async (forcePaused = false) => {
     if (!canSubmit) return;
     let dir = saveDir;
     if (settings?.askForDestination) {
@@ -233,12 +233,13 @@ export function AddDownloadDialog() {
       if (!picked) return;
       dir = picked;
     }
+    const paused = forcePaused || startMode === "paused";
     const common = {
       saveDir: dir && dir !== settings?.defaultDownloadDir ? dir : undefined,
       priority,
       queueId: queueId !== MAIN_QUEUE_ID ? queueId : undefined,
-      startPaused: startMode === "paused",
-      scheduledAt: startMode === "scheduled" && scheduledAt ? new Date(scheduledAt).toISOString() : undefined,
+      startPaused: paused,
+      scheduledAt: !paused && startMode === "scheduled" && scheduledAt ? new Date(scheduledAt).toISOString() : undefined,
     };
     const videoOptions = { formatId: preset ?? undefined, audioOnly, audioFormat: audioOnly ? audioFormat : undefined, subtitles: !audioOnly && subtitles, explicitFilename: false };
     if (isBatch) {
@@ -303,7 +304,12 @@ export function AddDownloadDialog() {
       footer={
         <>
           <button className="btn" onClick={closeAdd}>{t("actions.cancel")}</button>
-          <button className="btn primary" onClick={submit} disabled={!canSubmit}>
+          {startMode === "now" && (
+            <button className="btn" onClick={() => void submit(true)} disabled={!canSubmit}>
+              {t("add.addOnly")}
+            </button>
+          )}
+          <button className="btn primary" onClick={() => void submit(false)} disabled={!canSubmit}>
             {submitting ? (progress ?? t("add.adding")) : isBatch ? t("add.downloadMany", { count: batchSel.size }) : inPlaylistMode ? t("add.downloadMany", { count: entries.size }) : t("add.download")}
           </button>
         </>

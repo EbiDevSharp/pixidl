@@ -11,7 +11,8 @@ import { Menu, type MenuEntry } from "./Menu";
 import { formatBytes, formatEta, formatPercent, formatRelative, formatSpeed, percent } from "../lib/format";
 import { useDownloadActions } from "../hooks/useDownloadActions";
 import { useUi } from "../stores/ui";
-import { queueName, useQueues } from "../stores/queues";
+import { MAIN_QUEUE_ID, queueName, useQueues } from "../stores/queues";
+import { useSettings } from "../stores/settings";
 
 /** How a row was clicked for selection: toggle it, or extend a range to it (Shift). */
 export type SelectHow = "toggle" | "range";
@@ -53,7 +54,10 @@ export const DownloadRow = memo(function DownloadRow({
   const showDetails = useUi((s) => s.showDetails);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const queues = useQueues((s) => s.queues);
-  const queueStopped = queues.some((q) => q.id === d.queueId && !q.running);
+  const speedUnit = useSettings((s) => s.settings?.speedUnit ?? "bytes_binary");
+  const queue = queues.find((q) => q.id === d.queueId);
+  const queueStopped = !!queue && !queue.running;
+  const customQueueLabel = queue && queue.id !== MAIN_QUEUE_ID ? queueName(queue, t) : null;
   const p = d.status === "completed" ? 100 : percent(d.downloadedBytes, d.totalBytes);
   const running = d.status === "downloading" || d.status === "preparing";
   const sizeLine =
@@ -68,10 +72,10 @@ export const DownloadRow = memo(function DownloadRow({
       const eta = formatEta(d.etaSeconds);
       meta = (
         <>
-          <span title={t("statusbar.down")}><ArrowDown aria-hidden="true" />{formatSpeed(d.speedBps, lang)}</span>
+          <span title={t("statusbar.down")}><ArrowDown aria-hidden="true" />{formatSpeed(d.speedBps, lang, speedUnit)}</span>
           {eta && <span><Clock aria-hidden="true" />{eta}</span>}
           {d.engine === "torrent" && d.peers !== null && <span><Users aria-hidden="true" />{t("status.peers", { count: d.peers })}</span>}
-          {d.engine === "torrent" && d.uploadBps > 0 && <span><ArrowUp aria-hidden="true" />{formatSpeed(d.uploadBps, lang)}</span>}
+          {d.engine === "torrent" && d.uploadBps > 0 && <span><ArrowUp aria-hidden="true" />{formatSpeed(d.uploadBps, lang, speedUnit)}</span>}
         </>
       );
       break;
@@ -192,7 +196,15 @@ export const DownloadRow = memo(function DownloadRow({
         )}
       </div>
       <div style={{ minWidth: 0 }}>
-        <div className="dname truncate" title={d.title ?? d.filename}>{d.filename}</div>
+        <div className="dname-row">
+          <div className="dname truncate" title={d.title ?? d.filename}>{d.filename}</div>
+          {customQueueLabel && (
+            <span className="queue-badge" title={`${t("queues.queue")}: ${customQueueLabel}`}>
+              <ListOrdered aria-hidden="true" />
+              <span className="queue-badge-text">{customQueueLabel}</span>
+            </span>
+          )}
+        </div>
         <div className="dsub">{sizeLine}</div>
       </div>
       <div className="dprog">

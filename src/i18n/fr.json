@@ -158,7 +158,8 @@
     "videosSelected": "{{selected}} vidéos sur {{total}} sélectionnées",
     "checksum": "Somme de contrôle SHA-256 (facultatif)",
     "checksumPlaceholder": "Collez le SHA-256 fourni par l’éditeur pour vérifier le fichier",
-    "checksumInvalid": "Une somme de contrôle SHA-256 comporte 64 caractères hexadécimaux."
+    "checksumInvalid": "Une somme de contrôle SHA-256 comporte 64 caractères hexadécimaux.",
+    "addOnly": "Ajouter seulement (En pause)"
   },
   "details": {
     "title": "Détails du téléchargement",
@@ -238,7 +239,10 @@
     "deleteBody_other": "« {{name}} » sera supprimée. {{count}} téléchargements de cette file seront déplacés vers la file principale.",
     "menu": "Actions de la file",
     "moveTo": "Déplacer vers la file",
-    "moved": "Déplacé vers {{name}}"
+    "moved": "Déplacé vers {{name}}",
+    "speedLimit": "Limite de vitesse (Mo/s)",
+    "speedLimitHint": "Vide = illimité. La limite globale reste appliquée.",
+    "schedule": "Planification de la file"
   },
   "bulk": {
     "toolbar": "Téléchargements sélectionnés",
@@ -289,7 +293,9 @@
     "downloads_many": "{{count}} téléchargements",
     "downloads_other": "{{count}} téléchargements",
     "limit": "Limite de vitesse",
-    "noLimit": "Aucune limite"
+    "noLimit": "Aucune limite",
+    "customLimit": "Limite personnalisée",
+    "customUnit": "Unité"
   },
   "settings": {
     "title": "Paramètres",
@@ -410,7 +416,21 @@
     "ytdlpAutoUpdateDesc": "YouTube change souvent. Rechercher une nouvelle version de yt-dlp une fois par jour et l’installer.",
     "cookiesBrowser": "Utiliser les cookies du navigateur",
     "cookiesBrowserDesc": "Pour les vidéos qui nécessitent un compte connecté, ou quand YouTube demande de confirmer que vous n’êtes pas un robot. Firefox fonctionne le mieux ; Chrome et Edge doivent être fermés.",
-    "cookiesNone": "Ne pas utiliser de cookies"
+    "cookiesNone": "Ne pas utiliser de cookies",
+    "proxyInvalid": "Entrez une URL http://, https:// ou socks5:// valide.",
+    "speedUnit": "Unité d'affichage de la vitesse",
+    "speedUnitDesc": "Choisissez comment afficher les vitesses de transfert.",
+    "speedUnitBytesBinary": "MB/s — Octets binaires (1024)",
+    "speedUnitBytesDecimal": "MB/s — Octets décimaux (1000)",
+    "speedUnitBytesIec": "MiB/s — Octets IEC (1024)",
+    "speedUnitBitsDecimal": "Mbps — Bits décimaux (1000)",
+    "speedUnitBitsBinary": "Mibps — Bits binaires (1024)",
+    "notifyClickAction": "Au clic sur une notification terminée",
+    "notifyClickActionDesc": "Action exécutée en cliquant sur une notification de téléchargement terminé.",
+    "notifyActionOpenFolder": "Ouvrir le dossier de téléchargement",
+    "notifyActionOpenFile": "Ouvrir le fichier téléchargé",
+    "notifyActionShowApp": "Afficher la fenêtre pixidl",
+    "notifyActionNothing": "Ne rien faire"
   },
   "days": {
     "0": "lun.",

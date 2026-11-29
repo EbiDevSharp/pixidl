@@ -19,7 +19,7 @@ vi.mock("../services/api", () => {
   };
 });
 
-const queue = (id: string, name: string, running = true, maxConcurrent = 2): Queue => ({ id, name, maxConcurrent, running, sortOrder: 0, createdAt: "" });
+const queue = (id: string, name: string, running = true, maxConcurrent = 2): Queue => ({ id, name, maxConcurrent, running, sortOrder: 0, createdAt: "", speedLimitBps: null, schedule: { enabled: false, startTime: "23:00", stopTime: "07:00", days: [0, 1, 2, 3, 4, 5, 6], afterQueue: "nothing" as const } });
 
 function renderAll() {
   return render(

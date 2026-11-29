@@ -318,15 +318,48 @@ export function displayName(url, label = "") {
  * Items whose name or URL contains every word of `query` (case-insensitive)
  * and whose `type` is one of `types` (an empty set means all types).
  */
-export function filterItems(items, { query = "", types = [] } = {}) {
-  const words = String(query).toLowerCase().split(/\s+/).filter(Boolean);
-  const wanted = new Set(types);
-  return items.filter((item) => {
-    if (wanted.size > 0 && !wanted.has(item.type)) return false;
-    if (words.length === 0) return true;
-    const hay = `${item.name ?? ""} ${item.label ?? ""} ${item.url ?? ""}`.toLowerCase();
-    return words.every((w) => hay.includes(w));
+export function filterItems(
+  items,
+  { query = "", exclude = "", types = [], ext = "", host = "", minBytes = null, maxBytes = null, sort = "default" } = {},
+) {
+  const rawWords = String(query).toLowerCase().split(/\s+/).filter(Boolean);
+  const includeWords = [];
+  const excludeWords = String(exclude).toLowerCase().split(/[\s,;]+/).filter(Boolean);
+  for (const w of rawWords) {
+    if (w.startsWith("-") && w.length > 1) excludeWords.push(w.slice(1));
+    else includeWords.push(w);
+  }
+  const wantedTypes = new Set(types);
+  const wantedExt = String(ext ?? "").trim().toLowerCase().replace(/^\./, "");
+  const wantedHost = String(host ?? "").trim().toLowerCase();
+  const minB = Number.isFinite(minBytes) && minBytes > 0 ? minBytes : null;
+  const maxB = Number.isFinite(maxBytes) && maxBytes > 0 ? maxBytes : null;
+
+  const filtered = items.filter((item) => {
+    if (wantedTypes.size > 0 && !wantedTypes.has(item.type)) return false;
+    if (wantedExt) {
+      const itemExt = fileExtension(item.name) || fileExtension(item.url);
+      if (itemExt !== wantedExt) return false;
+    }
+    if (wantedHost && String(item.host ?? "").toLowerCase() !== wantedHost) return false;
+    if (minB !== null || maxB !== null) {
+      if (!Number.isFinite(item.size) || item.size < 0) return false;
+      if (minB !== null && item.size < minB) return false;
+      if (maxB !== null && item.size > maxB) return false;
+    }
+    if (includeWords.length > 0 || excludeWords.length > 0) {
+      const hay = `${item.name ?? ""} ${item.label ?? ""} ${item.url ?? ""}`.toLowerCase();
+      if (!includeWords.every((w) => hay.includes(w))) return false;
+      if (excludeWords.some((w) => hay.includes(w))) return false;
+    }
+    return true;
   });
+
+  if (sort === "name_asc") return [...filtered].sort((a, b) => String(a.name ?? "").localeCompare(String(b.name ?? ""), undefined, { numeric: true }));
+  if (sort === "name_desc") return [...filtered].sort((a, b) => String(b.name ?? "").localeCompare(String(a.name ?? ""), undefined, { numeric: true }));
+  if (sort === "size_desc") return [...filtered].sort((a, b) => (Number.isFinite(b.size) ? b.size : -1) - (Number.isFinite(a.size) ? a.size : -1));
+  if (sort === "size_asc") return [...filtered].sort((a, b) => (Number.isFinite(a.size) ? a.size : Number.MAX_SAFE_INTEGER) - (Number.isFinite(b.size) ? b.size : Number.MAX_SAFE_INTEGER));
+  return filtered;
 }
 
 /** `{type: count}` for the types that have at least one item, in TYPE_ORDER. */
@@ -353,13 +386,14 @@ export function totalSize(items) {
 // ---- Protocol items ------------------------------------------------------------
 
 /** A protocol item `{url, filename?, referrer?, engine?}` with empty fields omitted. */
-export function buildItem(url, { filename, referrer, engine } = {}) {
+export function buildItem(url, { filename, referrer, engine, startPaused = false } = {}) {
   const item = { url };
   const name = basename(filename);
   if (name) item.filename = name.slice(0, 255);
   const ref = safeReferrer(referrer);
   if (ref) item.referrer = ref.slice(0, 4096);
   if (engine === "http" || engine === "video" || engine === "torrent") item.engine = engine;
+  if (startPaused === true) item.start_paused = true;
   return item;
 }
 
@@ -450,6 +484,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   showBadge: true,
   youtubeButton: true,
   captureDownloads: true,
+  /** When true, downloads sent from the browser are added paused instead of starting immediately. */
+  startPaused: false,
   /** Known sizes below this stay in the browser (0 = every size). */
   minSizeKb: 100,
   /** In-page notice (or system notification) when a download goes to pixidl. */
@@ -528,6 +564,7 @@ export function sanitizeSettings(stored) {
     showBadge: bool("showBadge"),
     youtubeButton: bool("youtubeButton"),
     captureDownloads: version >= SETTINGS_VERSION ? bool("captureDownloads") : true,
+    startPaused: bool("startPaused"),
     minSizeKb: Math.min(Math.max(minSizeKb, 0), 1_000_000_000),
     captureNotice: bool("captureNotice"),
     captureExcludedSites: sanitizeSites(s.captureExcludedSites),

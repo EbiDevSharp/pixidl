@@ -15,9 +15,27 @@ export function formatBytes(bytes: number | null | undefined, locale = "en"): st
   return `${new Intl.NumberFormat(locale, { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(v)} ${UNITS[i]}`;
 }
 
-export function formatSpeed(bps: number | null | undefined, locale = "en"): string {
-  if (!bps || bps <= 0) return `0 B/s`;
-  return `${formatBytes(bps, locale)}/s`;
+import type { SpeedUnit } from "../types";
+
+const SPEED_UNITS: Record<SpeedUnit, { base: number; mult: number; labels: string[] }> = {
+  bytes_binary: { base: 1024, mult: 1, labels: ["B/s", "KB/s", "MB/s", "GB/s", "TB/s"] },
+  bytes_decimal: { base: 1000, mult: 1, labels: ["B/s", "KB/s", "MB/s", "GB/s", "TB/s"] },
+  bytes_iec: { base: 1024, mult: 1, labels: ["B/s", "KiB/s", "MiB/s", "GiB/s", "TiB/s"] },
+  bits_decimal: { base: 1000, mult: 8, labels: ["bps", "Kbps", "Mbps", "Gbps", "Tbps"] },
+  bits_binary: { base: 1024, mult: 8, labels: ["bps", "Kibps", "Mibps", "Gibps", "Tibps"] },
+};
+
+export function formatSpeed(bps: number | null | undefined, locale = "en", unit: SpeedUnit = "bytes_binary"): string {
+  const cfg = SPEED_UNITS[unit] ?? SPEED_UNITS.bytes_binary;
+  if (!bps || bps <= 0) return `0 ${cfg.labels[0]}`;
+  let v = bps * cfg.mult;
+  let i = 0;
+  while (v >= cfg.base && i < cfg.labels.length - 1) {
+    v /= cfg.base;
+    i++;
+  }
+  const digits = i === 0 ? 0 : v >= 100 ? 0 : 1;
+  return `${new Intl.NumberFormat(locale, { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(v)} ${cfg.labels[i]}`;
 }
 
 /** 134 → "2m 14s", 3700 → "1h 1m", 45 → "45s". */

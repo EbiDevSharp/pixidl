@@ -158,7 +158,8 @@
     "videosSelected": "{{selected}} از {{total}} ویدیو انتخاب شده",
     "checksum": "چک‌سام SHA-256 (اختیاری)",
     "checksumPlaceholder": "SHA-256 منتشرشده را برای بررسی فایل بچسبانید",
-    "checksumInvalid": "چک‌سام SHA-256 باید ۶۴ نویسه هگزادسیمال باشد."
+    "checksumInvalid": "چک‌سام SHA-256 باید ۶۴ نویسه هگزادسیمال باشد.",
+    "addOnly": "افزودن بدون شروع"
   },
   "details": {
     "title": "جزئیات دانلود",
@@ -237,7 +238,10 @@
     "deleteBody_other": "«{{name}}» حذف می‌شود و {{count}} دانلود آن به صف اصلی منتقل می‌شوند.",
     "menu": "گزینه‌های صف",
     "moveTo": "انتقال به صف",
-    "moved": "به «{{name}}» منتقل شد"
+    "moved": "به «{{name}}» منتقل شد",
+    "speedLimit": "محدودیت سرعت (MB/s)",
+    "speedLimitHint": "خالی = نامحدود. محدودیت سراسری همچنان اعمال می‌شود.",
+    "schedule": "زمان‌بندی صف"
   },
   "bulk": {
     "toolbar": "دانلودهای انتخاب‌شده",
@@ -284,7 +288,9 @@
     "downloads_one": "{{count}} دانلود",
     "downloads_other": "{{count}} دانلود",
     "limit": "محدودیت سرعت",
-    "noLimit": "بدون محدودیت"
+    "noLimit": "بدون محدودیت",
+    "customLimit": "محدودیت دلخواه",
+    "customUnit": "واحد"
   },
   "settings": {
     "title": "تنظیمات",
@@ -405,7 +411,21 @@
     "ytdlpAutoUpdateDesc": "یوتیوب مرتب تغییر می‌کند. روزی یک بار نسخه جدید yt-dlp را بررسی و نصب کن.",
     "cookiesBrowser": "استفاده از کوکی‌های مرورگر",
     "cookiesBrowserDesc": "برای ویدیوهایی که ورود به حساب لازم دارند، یا وقتی یوتیوب می‌پرسد ربات نیستید. فایرفاکس بهتر کار می‌کند؛ کروم و اج باید بسته باشند.",
-    "cookiesNone": "از کوکی استفاده نشود"
+    "cookiesNone": "از کوکی استفاده نشود",
+    "proxyInvalid": "یک نشانی معتبر http://، https:// یا socks5:// وارد کنید.",
+    "speedUnit": "واحد نمایش سرعت",
+    "speedUnitDesc": "نحوه نمایش سرعت دانلود و آپلود در برنامه را انتخاب کنید.",
+    "speedUnitBytesBinary": "MB/s — بایت باینری (۱۰۲۴)",
+    "speedUnitBytesDecimal": "MB/s — بایت ده‌دهی (۱۰۰۰)",
+    "speedUnitBytesIec": "MiB/s — بایت استاندارد IEC (۱۰۲۴)",
+    "speedUnitBitsDecimal": "Mbps — بیت ده‌دهی (۱۰۰۰)",
+    "speedUnitBitsBinary": "Mibps — بیت باینری (۱۰۲۴)",
+    "notifyClickAction": "عملکرد هنگام کلیک روی اعلان اتمام دانلود",
+    "notifyClickActionDesc": "هنگام کلیک روی اعلان ویندوز برای دانلود تکمیل‌شده چه کاری انجام شود.",
+    "notifyActionOpenFolder": "باز کردن پوشه ذخیره فایل",
+    "notifyActionOpenFile": "باز کردن خود فایل",
+    "notifyActionShowApp": "نمایش پنجره pixidl",
+    "notifyActionNothing": "انجام ندادن کاری"
   },
   "days": {
     "0": "دوشنبه",

@@ -158,7 +158,8 @@
     "videosSelected": "已选择 {{selected}} 个视频，共 {{total}} 个",
     "checksum": "SHA-256 校验和（可选）",
     "checksumPlaceholder": "粘贴发布者提供的 SHA-256 以验证文件",
-    "checksumInvalid": "SHA-256 校验和由 64 个十六进制字符组成。"
+    "checksumInvalid": "SHA-256 校验和由 64 个十六进制字符组成。",
+    "addOnly": "仅添加（暂停）"
   },
   "details": {
     "title": "下载详细信息",
@@ -236,7 +237,10 @@
     "deleteBody_other": "“{{name}}”将被删除，其中的 {{count}} 个下载将移至主队列。",
     "menu": "队列操作",
     "moveTo": "移至队列",
-    "moved": "已移至“{{name}}”"
+    "moved": "已移至“{{name}}”",
+    "speedLimit": "速度限制 (MB/s)",
+    "speedLimitHint": "留空 = 无限制。全局限速仍然生效。",
+    "schedule": "队列定时计划"
   },
   "bulk": {
     "toolbar": "所选下载",
@@ -279,7 +283,9 @@
     "up": "上传速度",
     "downloads_other": "{{count}} 个下载",
     "limit": "限速",
-    "noLimit": "不限速"
+    "noLimit": "不限速",
+    "customLimit": "自定义限速",
+    "customUnit": "单位"
   },
   "settings": {
     "title": "设置",
@@ -400,7 +406,21 @@
     "ytdlpAutoUpdateDesc": "YouTube 经常变化。每天检查一次是否有新版 yt-dlp 并自动安装。",
     "cookiesBrowser": "使用浏览器中的 Cookie",
     "cookiesBrowserDesc": "用于需要登录账户的视频，或 YouTube 要求确认你不是机器人时。Firefox 效果最好；使用 Chrome 和 Edge 时必须先将其关闭。",
-    "cookiesNone": "不使用 Cookie"
+    "cookiesNone": "不使用 Cookie",
+    "proxyInvalid": "请输入有效的 http://、https:// 或 socks5:// 地址。",
+    "speedUnit": "速度显示单位",
+    "speedUnitDesc": "选择应用中传输速度的显示方式。",
+    "speedUnitBytesBinary": "MB/s — 二进制字节 (1024)",
+    "speedUnitBytesDecimal": "MB/s — 十进制字节 (1000)",
+    "speedUnitBytesIec": "MiB/s — IEC 二进制字节 (1024)",
+    "speedUnitBitsDecimal": "Mbps — 十进制比特 (1000)",
+    "speedUnitBitsBinary": "Mibps — 二进制比特 (1024)",
+    "notifyClickAction": "点击下载完成通知时",
+    "notifyClickActionDesc": "点击已完成下载的系统通知时执行的操作。",
+    "notifyActionOpenFolder": "打开下载文件夹",
+    "notifyActionOpenFile": "打开已下载的文件",
+    "notifyActionShowApp": "显示 pixidl 窗口",
+    "notifyActionNothing": "不执行操作"
   },
   "days": {
     "0": "周一",

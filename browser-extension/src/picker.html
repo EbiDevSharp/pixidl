@@ -19,14 +19,35 @@
       </header>
 
       <div class="toolbar">
-        <label class="search">
-          <span id="search-icon" class="search-icon"></span>
-          <input id="search" type="search" autocomplete="off" spellcheck="false" data-i18n-placeholder="searchPlaceholder" data-i18n-aria="searchPlaceholder" />
-        </label>
+        <div class="search-row">
+          <label class="search">
+            <span id="search-icon" class="search-icon"></span>
+            <input id="search" type="search" autocomplete="off" spellcheck="false" data-i18n-placeholder="searchPlaceholder" data-i18n-aria="searchPlaceholder" />
+          </label>
+          <input id="exclude" class="exclude-input" type="search" autocomplete="off" spellcheck="false" data-i18n-placeholder="filterExcludePlaceholder" data-i18n-aria="filterExcludePlaceholder" />
+        </div>
+        <div class="filters-row">
+          <select id="ext-filter" class="filter-select" data-i18n-aria="filterExt"></select>
+          <select id="host-filter" class="filter-select" data-i18n-aria="filterHost" hidden></select>
+          <div class="size-group">
+            <input id="min-size" class="size-input" type="number" min="0" step="any" inputmode="decimal" data-i18n-placeholder="filterMinMb" data-i18n-aria="filterMinMb" />
+            <span class="size-sep">–</span>
+            <input id="max-size" class="size-input" type="number" min="0" step="any" inputmode="decimal" data-i18n-placeholder="filterMaxMb" data-i18n-aria="filterMaxMb" />
+          </div>
+          <select id="sort-by" class="filter-select" data-i18n-aria="filterSort">
+            <option value="default" data-i18n="sortDefault"></option>
+            <option value="name_asc" data-i18n="sortNameAsc"></option>
+            <option value="name_desc" data-i18n="sortNameDesc"></option>
+            <option value="size_desc" data-i18n="sortSizeDesc"></option>
+            <option value="size_asc" data-i18n="sortSizeAsc"></option>
+          </select>
+          <button id="clear-filters" class="link" type="button" data-i18n="clearFilters" hidden></button>
+        </div>
         <div class="toolbar-row">
           <div id="chips" class="chips" role="group" data-i18n-aria="filterByType"></div>
           <div class="select-buttons">
             <button id="select-all" class="link" type="button" data-i18n="selectAll"></button>
+            <button id="select-invert" class="link" type="button" data-i18n="selectInvert"></button>
             <button id="select-none" class="link" type="button" data-i18n="selectNone"></button>
           </div>
         </div>
@@ -44,6 +65,7 @@
         </div>
         <div class="foot-buttons">
           <button id="cancel" type="button" data-i18n="cancel"></button>
+          <button id="send-paused" type="button" data-i18n="addPaused" disabled></button>
           <button id="send" class="primary" type="button" data-i18n="sendToApp" disabled></button>
         </div>
       </footer>
