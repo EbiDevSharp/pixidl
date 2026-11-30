@@ -93,7 +93,8 @@
     "showDetails": "إظهار التفاصيل",
     "hideDetails": "إخفاء التفاصيل",
     "add": "إضافة",
-    "delete": "حذف"
+    "delete": "حذف",
+    "apply": "تطبيق"
   },
   "priority": {
     "low": "منخفضة",

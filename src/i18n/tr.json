@@ -93,7 +93,8 @@
     "showDetails": "Ayrıntıları göster",
     "hideDetails": "Ayrıntıları gizle",
     "add": "Ekle",
-    "delete": "Sil"
+    "delete": "Sil",
+    "apply": "Uygula"
   },
   "priority": {
     "low": "Düşük",

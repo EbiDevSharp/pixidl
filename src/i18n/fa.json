@@ -93,7 +93,8 @@
     "showDetails": "نمایش جزئیات",
     "hideDetails": "پنهان کردن جزئیات",
     "add": "افزودن",
-    "delete": "حذف"
+    "delete": "حذف",
+    "apply": "اعمال"
   },
   "priority": {
     "low": "کم",

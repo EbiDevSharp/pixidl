@@ -93,7 +93,8 @@
     "showDetails": "显示详细信息",
     "hideDetails": "隐藏详细信息",
     "add": "添加",
-    "delete": "删除"
+    "delete": "删除",
+    "apply": "应用"
   },
   "priority": {
     "low": "低",

@@ -93,7 +93,8 @@
     "showDetails": "Hûrguliyan nîşan bide",
     "hideDetails": "Hûrguliyan veşêre",
     "add": "Lê zêde bike",
-    "delete": "Jê bibe"
+    "delete": "Jê bibe",
+    "apply": "Apply"
   },
   "priority": {
     "low": "Nizm",

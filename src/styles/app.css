@@ -322,9 +322,9 @@ button { cursor: pointer; }
 .menu button:hover:not(:disabled), .menu button:focus-visible { background: var(--surface-hover); outline: none; }
 .menu button:disabled { opacity: .45; cursor: not-allowed; }
 .menu button.danger { color: var(--danger); }
-.menu svg { width: 16px; height: 16px; color: var(--text-2); }
+.menu svg { width: 16px; height: 16px; color: var(--text-2); flex: none; display: block; }
 .menu button.danger svg { color: var(--danger); }
-.menu hr { border: 0; border-top: 1px solid var(--border); margin: 5px 4px; }
+.menu hr { border: 0; border-top: 1px solid var(--border); margin: 8px 6px; }
 .menu .menu-label { font-size: 11px; color: var(--text-3); padding: 6px 10px 2px; text-transform: uppercase; letter-spacing: .05em; }
 
 .overlay { position: fixed; inset: 0; z-index: 50; background: rgb(15 15 16 / 0.28); display: grid; place-items: center; padding: 24px; animation: fade .12s ease; }

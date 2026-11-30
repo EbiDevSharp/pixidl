@@ -93,7 +93,8 @@
     "showDetails": "Details anzeigen",
     "hideDetails": "Details ausblenden",
     "add": "Hinzufügen",
-    "delete": "Löschen"
+    "delete": "Löschen",
+    "apply": "Anwenden"
   },
   "priority": {
     "low": "Niedrig",
