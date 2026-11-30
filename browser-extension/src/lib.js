@@ -515,12 +515,23 @@ export function hostMatches(host, sites) {
   if (!h || !Array.isArray(sites)) return false;
   return sites.some((raw) => {
     if (typeof raw !== "string" || !raw) return false;
-    const site = raw.trim().toLowerCase().replace(/\.$/, "");
+    let site = raw
+      .trim()
+      .toLowerCase()
+      .replace(/^https?:\/\//, "")
+      .replace(/\/.*$/, "")
+      .replace(/:\d+$/, "")
+      .replace(/\.$/, "");
     if (!site) return false;
+    if (site.startsWith("*.")) {
+      const bare = site.slice(2);
+      if (h === bare || h.endsWith(`.${bare}`)) return true;
+    }
     if (site.includes("*")) {
       const re = new RegExp(`^${site.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")}$`, "i");
       return re.test(h);
     }
+    site = site.replace(/^www\./, "");
     return h === site || h.endsWith(`.${site}`) || h === `www.${site}`;
   });
 }

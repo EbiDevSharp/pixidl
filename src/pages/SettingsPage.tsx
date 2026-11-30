@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { CheckCircle2, Download, Folder, Plus, RefreshCw, Trash2, Upload, XCircle } from "lucide-react";
+import { CheckCircle2, ChevronDown, ChevronRight, Download, Folder, Plus, RefreshCw, Trash2, Upload, XCircle } from "lucide-react";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { useSettings } from "../stores/settings";
 import { useQueues } from "../stores/queues";
@@ -449,6 +449,8 @@ function ProxySection({ settings, set }: { settings: Settings; set: (p: Partial<
   const [socksUser, setSocksUser] = useState(settings.socksUsername ?? "");
   const [socksPass, setSocksPass] = useState(settings.socksPassword ?? "");
   const [err, setErr] = useState<string | null>(null);
+  const [httpOpen, setHttpOpen] = useState(false);
+  const [socksOpen, setSocksOpen] = useState(false);
 
   useEffect(() => {
     setMode(settings.proxyMode);
@@ -529,46 +531,79 @@ function ProxySection({ settings, set }: { settings: Settings; set: (p: Partial<
 
       {mode === "manual" && (
         <>
-          <div className="proxy-card">
-            <div className="field-label" style={{ color: "var(--text)" }}>{t("settings.proxyHttpTitle")}</div>
-            <div className="grid-2">
-              <div className="field">
-                <label htmlFor="proxy-host">{t("settings.proxyAddress")}</label>
-                <input id="proxy-host" className="input" dir="ltr" placeholder="127.0.0.1" value={host} onChange={(e) => setHost(e.target.value)} spellCheck={false} />
+          <div className="proxy-card proxy-accordion">
+            <button
+              type="button"
+              className="proxy-acc-head"
+              aria-expanded={httpOpen}
+              onClick={() => setHttpOpen((o) => !o)}
+            >
+              {httpOpen ? <ChevronDown className="proxy-acc-icon" aria-hidden="true" /> : <ChevronRight className="proxy-acc-icon" aria-hidden="true" />}
+              <span className="field-label" style={{ color: "var(--text)" }}>{t("settings.proxyHttpTitle")}</span>
+              <span className="spacer" />
+              {host.trim() && <span className="mono muted">{host.trim()}:{port || "8080"}</span>}
+            </button>
+            {httpOpen && (
+              <div className="proxy-acc-body">
+                <div className="grid-2">
+                  <div className="field">
+                    <label htmlFor="proxy-host">{t("settings.proxyAddress")}</label>
+                    <input id="proxy-host" className="input" dir="ltr" placeholder="127.0.0.1" value={host} onChange={(e) => setHost(e.target.value)} spellCheck={false} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="proxy-port">{t("settings.proxyPort")}</label>
+                    <input id="proxy-port" className="input" dir="ltr" type="number" min={1} max={65535} value={port} onChange={(e) => setPort(e.target.value)} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="proxy-user">{t("settings.proxyUsername")}</label>
+                    <input id="proxy-user" className="input" dir="ltr" autoComplete="off" value={proxyUser} onChange={(e) => setProxyUser(e.target.value)} spellCheck={false} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="proxy-pass">{t("settings.proxyPassword")}</label>
+                    <input id="proxy-pass" className="input" dir="ltr" type="password" autoComplete="new-password" value={proxyPass} onChange={(e) => setProxyPass(e.target.value)} />
+                  </div>
+                </div>
+                <div className="check-row">
+                  <span className="hint">{t("settings.proxyProtocols")}:</span>
+                  <label className="check-item">
+                    <input type="checkbox" checked={useHttp} onChange={(e) => setUseHttp(e.target.checked)} />
+                    <span>HTTP</span>
+                  </label>
+                  <label className="check-item">
+                    <input type="checkbox" checked={useHttps} onChange={(e) => setUseHttps(e.target.checked)} />
+                    <span>HTTPS</span>
+                  </label>
+                </div>
               </div>
-              <div className="field">
-                <label htmlFor="proxy-port">{t("settings.proxyPort")}</label>
-                <input id="proxy-port" className="input" dir="ltr" type="number" min={1} max={65535} value={port} onChange={(e) => setPort(e.target.value)} />
-              </div>
-              <div className="field">
-                <label htmlFor="proxy-user">{t("settings.proxyUsername")}</label>
-                <input id="proxy-user" className="input" dir="ltr" autoComplete="off" value={proxyUser} onChange={(e) => setProxyUser(e.target.value)} spellCheck={false} />
-              </div>
-              <div className="field">
-                <label htmlFor="proxy-pass">{t("settings.proxyPassword")}</label>
-                <input id="proxy-pass" className="input" dir="ltr" type="password" autoComplete="new-password" value={proxyPass} onChange={(e) => setProxyPass(e.target.value)} />
-              </div>
-            </div>
-            <div className="check-row">
-              <span className="hint">{t("settings.proxyProtocols")}:</span>
-              <label className="check-item">
-                <input type="checkbox" checked={useHttp} onChange={(e) => setUseHttp(e.target.checked)} />
-                <span>HTTP</span>
-              </label>
-              <label className="check-item">
-                <input type="checkbox" checked={useHttps} onChange={(e) => setUseHttps(e.target.checked)} />
-                <span>HTTPS</span>
-              </label>
-            </div>
+            )}
           </div>
 
-          <div className="proxy-card">
-            <div className="row" style={{ justifyContent: "space-between" }}>
-              <span className="field-label" style={{ color: "var(--text)" }}>{t("settings.socksTitle")}</span>
-              <Switch label={t("settings.socksTitle")} checked={socksEnabled} onChange={setSocksEnabled} />
+          <div className="proxy-card proxy-accordion">
+            <div className="proxy-acc-row">
+              <button
+                type="button"
+                className="proxy-acc-head"
+                aria-expanded={socksOpen}
+                onClick={() => setSocksOpen((o) => !o)}
+              >
+                {socksOpen ? <ChevronDown className="proxy-acc-icon" aria-hidden="true" /> : <ChevronRight className="proxy-acc-icon" aria-hidden="true" />}
+                <span className="field-label" style={{ color: "var(--text)" }}>{t("settings.socksTitle")}</span>
+                <span className="spacer" />
+                {socksEnabled && socksHost.trim() && (
+                  <span className="mono muted">{socksVersion.toUpperCase()} · {socksHost.trim()}:{socksPort || "1080"}</span>
+                )}
+              </button>
+              <Switch
+                label={t("settings.socksTitle")}
+                checked={socksEnabled}
+                onChange={(v) => {
+                  setSocksEnabled(v);
+                  if (v) setSocksOpen(true);
+                }}
+              />
             </div>
-            {socksEnabled && (
-              <>
+            {socksOpen && (
+              <div className="proxy-acc-body">
                 <div className="check-row" role="radiogroup" aria-label={t("settings.socksVersion")}>
                   <label className="check-item">
                     <input type="radio" name="socks-ver" checked={socksVersion === "socks4"} onChange={() => setSocksVersion("socks4")} />
@@ -597,7 +632,7 @@ function ProxySection({ settings, set }: { settings: Settings; set: (p: Partial<
                     <input id="socks-pass" className="input" dir="ltr" type="password" autoComplete="new-password" value={socksPass} onChange={(e) => setSocksPass(e.target.value)} />
                   </div>
                 </div>
-              </>
+              </div>
             )}
           </div>
 

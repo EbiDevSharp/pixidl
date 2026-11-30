@@ -831,3 +831,74 @@ textarea.url-input { height: auto; min-height: 38px; padding: 9px 12px; resize: 
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+
+
+/* ------------------------------------------------------------------ proxy accordion & upward limit unit */
+.proxy-accordion { padding: 0; gap: 0; overflow: hidden; }
+.proxy-acc-row { display: flex; align-items: center; padding-inline-end: 12px; }
+.proxy-acc-head {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: start;
+  cursor: pointer;
+}
+.proxy-acc-head:hover { background: var(--surface-hover); }
+.proxy-acc-icon { width: 16px; height: 16px; color: var(--text-2); flex: none; }
+.proxy-acc-body {
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sb-popover { max-height: calc(100vh - 54px); overflow-y: auto; overflow-x: visible; }
+.sb-unit-wrap { position: relative; flex: none; }
+.menu.sb-popover .sb-custom .sb-unit-btn {
+  width: 78px;
+  height: 30px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 12px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.sb-unit-up {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  inset-inline-end: 0;
+  z-index: 90;
+  min-width: 84px;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.menu.sb-popover .sb-custom .sb-unit-opt {
+  width: 100%;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  justify-content: flex-start;
+}
+.menu.sb-popover .sb-custom .sb-unit-opt:hover { background: var(--surface-hover); }
+.menu.sb-popover .sb-custom .sb-unit-opt.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }

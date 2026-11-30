@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowDown, ArrowUp, Check, Gauge } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronUp, Gauge } from "lucide-react";
 import { useDownloads } from "../stores/downloads";
 import { useSettings } from "../stores/settings";
 import { defaultLimitUnitFor, formatSpeed, LIMIT_UNITS, type LimitUnit } from "../lib/format";
@@ -28,11 +28,15 @@ export function StatusBar() {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [customVal, setCustomVal] = useState("");
   const [customUnit, setCustomUnit] = useState<LimitUnit>(() => defaultLimitUnitFor(speedUnit));
+  const [unitOpen, setUnitOpen] = useState(false);
   const popRef = useRef<HTMLDivElement>(null);
   const limit = settings?.globalSpeedLimitBps ?? null;
 
   useEffect(() => {
-    if (!menu) return;
+    if (!menu) {
+      setUnitOpen(false);
+      return;
+    }
     const preferred = defaultLimitUnitFor(speedUnit);
     setCustomUnit(preferred);
     if (limit) {
@@ -45,7 +49,10 @@ export function StatusBar() {
       if (popRef.current && !popRef.current.contains(e.target as Node)) setMenu(null);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenu(null);
+      if (e.key === "Escape") {
+        if (unitOpen) setUnitOpen(false);
+        else setMenu(null);
+      }
     };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
@@ -53,7 +60,7 @@ export function StatusBar() {
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
     };
-  }, [menu, limit, speedUnit]);
+  }, [menu, limit, speedUnit, unitOpen]);
 
   const applyCustom = () => {
     const v = Number.parseFloat(customVal.replace(",", "."));
@@ -67,8 +74,13 @@ export function StatusBar() {
   };
 
   const posStyle = menu
-    ? { left: Math.max(8, Math.min(menu.x, window.innerWidth - 294)), bottom: Math.max(44, window.innerHeight - menu.y) }
+    ? {
+        left: Math.max(8, Math.min(menu.x, window.innerWidth - 294)),
+        bottom: Math.max(40, window.innerHeight - menu.y),
+      }
     : undefined;
+
+  const activeUnitLabel = LIMIT_UNITS.find((x) => x.id === customUnit)?.label ?? "MB/s";
 
   return (
     <footer className="statusbar" aria-live="off">
@@ -83,7 +95,7 @@ export function StatusBar() {
         title={t("statusbar.limit")}
         onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
-          setMenu((cur) => (cur ? null : { x: r.left, y: r.top - 8 }));
+          setMenu((cur) => (cur ? null : { x: r.left, y: r.top - 6 }));
         }}
       >
         <Gauge aria-hidden="true" />
@@ -125,17 +137,38 @@ export function StatusBar() {
               value={customVal}
               onChange={(e) => setCustomVal(e.target.value)}
             />
-            <select
-              className="select"
-              aria-label={t("statusbar.customUnit")}
-              value={customUnit}
-              onChange={(e) => setCustomUnit(e.target.value as LimitUnit)}
-            >
-              {LIMIT_UNITS.map((u) => (
-                <option key={u.id} value={u.id}>{u.label}</option>
-              ))}
-            </select>
-            <button type="submit" className="btn sm primary">{t("actions.save")}</button>
+            <div className="sb-unit-wrap">
+              <button
+                type="button"
+                className="input sb-unit-btn"
+                aria-label={t("statusbar.customUnit")}
+                aria-expanded={unitOpen}
+                onClick={() => setUnitOpen((o) => !o)}
+              >
+                <span>{activeUnitLabel}</span>
+                <ChevronUp aria-hidden="true" style={{ width: 13, height: 13, opacity: 0.7 }} />
+              </button>
+              {unitOpen && (
+                <div className="sb-unit-up" role="listbox" aria-label={t("statusbar.customUnit")}>
+                  {LIMIT_UNITS.map((u) => (
+                    <button
+                      key={u.id}
+                      type="button"
+                      role="option"
+                      aria-selected={customUnit === u.id}
+                      className={`sb-unit-opt${customUnit === u.id ? " active" : ""}`}
+                      onClick={() => {
+                        setCustomUnit(u.id);
+                        setUnitOpen(false);
+                      }}
+                    >
+                      {u.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <button type="submit" className="btn sm primary">{t("actions.apply")}</button>
           </form>
         </div>
       )}

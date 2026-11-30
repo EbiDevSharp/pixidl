@@ -537,8 +537,26 @@ async function rememberUnreachable(resp) {
   }
 }
 
+async function freshPingForCapture(cached) {
+  // Re-sync capture rules (excluded/forced sites & file types) from the desktop app
+  // whenever the cached ping is older than 4 seconds, with a short timeout so
+  // downloads are never noticeably delayed.
+  if (cached && Date.now() - (cached.checked_at ?? 0) <= 4000) return cached;
+  try {
+    const fresh = await Promise.race([
+      pingAndCache(),
+      new Promise((resolve) => setTimeout(() => resolve(null), 1200)),
+    ]);
+    if (fresh && typeof fresh === "object") return fresh;
+  } catch {
+    // Fall back to cached ping.
+  }
+  return cached;
+}
+
 async function decide(item) {
-  const [settings, ping, bypass, own] = await Promise.all([currentSettings(), cachedPing(), readList(BYPASS_KEY), readList(OWN_KEY)]);
+  const [settings, cached, bypass, own] = await Promise.all([currentSettings(), cachedPing(), readList(BYPASS_KEY), readList(OWN_KEY)]);
+  const ping = await freshPingForCapture(cached);
   const decision = captureDecision(item, { settings, ping, bypass, ownUrls: own.map((e) => e.url), now: Date.now() });
   if (decision.reason === "app_unreachable") refreshPingSoon();
   return { ...decision, settings };
