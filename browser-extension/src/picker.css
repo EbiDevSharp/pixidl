@@ -333,3 +333,26 @@ h1 {
 .foot-buttons button {
   padding: 8px 14px;
 }
+
+.row .copy-one {
+  flex: none;
+  padding: 3px 8px;
+  font-size: 11px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.row .copy-one:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.row .copy-one.copied {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+.foot-buttons {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}

@@ -8,9 +8,9 @@ import { countDownloads, type StatusFilter } from "../lib/filters";
 import { useEffect, useMemo, useState } from "react";
 import { Menu } from "./Menu";
 import { useQueueActions } from "../hooks/useQueueActions";
-import type { Queue } from "../types";
+import type { NavMode, Queue } from "../types";
 
-export function Sidebar() {
+export function Sidebar({ navMode = "full" }: { navMode?: NavMode }) {
   const { t } = useTranslation();
   const { view, scope, status, setScope, setStatus, setView } = useUi();
   const byId = useDownloads((s) => s.byId);
@@ -22,6 +22,7 @@ export function Sidebar() {
   const openQueueDialog = useUi((s) => s.openQueueDialog);
   const queueActions = useQueueActions();
   const [queueMenu, setQueueMenu] = useState<{ q: Queue; x: number; y: number } | null>(null);
+  const [topQueuesMenu, setTopQueuesMenu] = useState<{ x: number; y: number } | null>(null);
   // Downloads per queue, and whether any of them is paused.
   const perQueue = useMemo(() => {
     const m = new Map<string, { count: number; paused: boolean }>();
@@ -57,8 +58,13 @@ export function Sidebar() {
     </button>
   );
 
+  const isTop = navMode === "top";
+  const isRail = navMode === "rail";
+  const isCompact = navMode === "compact";
+  const showSubStatus = navMode === "full";
+
   return (
-    <nav className="sidebar" aria-label={t("app.fullName")}>
+    <nav className={`sidebar nav-${navMode}`} aria-label={t("app.fullName")}>
       <div className="brand">
         <img src="/pixidl.svg" alt="" />
         <div>
@@ -70,6 +76,7 @@ export function Sidebar() {
         <div className="nav-group">
           <button
             className="nav-item"
+            title={t("nav.downloads")}
             aria-current={onDownloads && isAllScope && status === "all"}
             onClick={() => {
               setScope({ kind: "all" });
@@ -79,31 +86,50 @@ export function Sidebar() {
             <Download aria-hidden="true" />
             <span>{t("nav.downloads")}</span>
           </button>
-          {statusItem("all", t("nav.all"), LayoutList, counts.all)}
-          {statusItem("active", t("nav.downloading"), Download, counts.active)}
-          {statusItem("completed", t("nav.completed"), CheckCircle2, counts.completed)}
-          {statusItem("failed", t("nav.failed"), XCircle, counts.failed)}
+          {showSubStatus && (
+            <>
+              {statusItem("all", t("nav.all"), LayoutList, counts.all)}
+              {statusItem("active", t("nav.downloading"), Download, counts.active)}
+              {statusItem("completed", t("nav.completed"), CheckCircle2, counts.completed)}
+              {statusItem("failed", t("nav.failed"), XCircle, counts.failed)}
+            </>
+          )}
         </div>
         <div className="nav-sep" />
         <div className="nav-group">
-          <button className="nav-item" aria-current={onDownloads && scope.kind === "engine" && scope.engine === "torrent"} onClick={() => { setScope({ kind: "engine", engine: "torrent" }); setStatus("all"); }}>
+          <button className="nav-item" title={t("nav.torrents")} aria-current={onDownloads && scope.kind === "engine" && scope.engine === "torrent"} onClick={() => { setScope({ kind: "engine", engine: "torrent" }); setStatus("all"); }}>
             <Magnet aria-hidden="true" />
             <span>{t("nav.torrents")}</span>
             <span className="count">{counts.torrent}</span>
           </button>
-          <button className="nav-item" aria-current={onDownloads && scope.kind === "engine" && scope.engine === "video"} onClick={() => { setScope({ kind: "engine", engine: "video" }); setStatus("all"); }}>
+          <button className="nav-item" title={t("nav.video")} aria-current={onDownloads && scope.kind === "engine" && scope.engine === "video"} onClick={() => { setScope({ kind: "engine", engine: "video" }); setStatus("all"); }}>
             <PlayCircle aria-hidden="true" />
             <span>{t("nav.video")}</span>
             <span className="count">{counts.video}</span>
           </button>
-          <button className="nav-item" aria-current={view === "history"} onClick={() => setView("history")}>
+          <button className="nav-item" title={t("nav.history")} aria-current={view === "history"} onClick={() => setView("history")}>
             <History aria-hidden="true" />
             <span>{t("nav.history")}</span>
           </button>
         </div>
         <div className="nav-sep" />
-        <div className="nav-group" role="group" aria-labelledby="nav-queues-label">
+        <div className="nav-group nav-queues-group" role="group" aria-labelledby="nav-queues-label">
           <div className="nav-label" id="nav-queues-label">{t("queues.title")}</div>
+          {(isCompact || isTop || isRail) && (
+            <button
+              className="nav-item"
+              title={t("queues.title")}
+              aria-current={onDownloads && scope.kind === "queue"}
+              aria-haspopup="menu"
+              onClick={(e) => {
+                const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                setTopQueuesMenu({ x: r.left, y: r.bottom + 4 });
+              }}
+            >
+              <ListOrdered aria-hidden="true" />
+              <span>{t("queues.title")}</span>
+            </button>
+          )}
           {queues.map((q) => {
             const name = queueName(q, t);
             const info = perQueue.get(q.id) ?? { count: 0, paused: false };
@@ -163,21 +189,41 @@ export function Sidebar() {
           onClose={() => setQueueMenu(null)}
         />
       )}
+      {topQueuesMenu && (
+        <Menu
+          x={topQueuesMenu.x}
+          y={topQueuesMenu.y}
+          label={t("queues.title")}
+          entries={[
+            ...queues.map((q) => ({
+              label: `${queueName(q, t)} (${perQueue.get(q.id)?.count ?? 0})`,
+              icon: q.running ? <ListOrdered /> : <PauseCircle />,
+              onSelect: () => {
+                setScope({ kind: "queue", id: q.id });
+                setStatus("all");
+              },
+            })),
+            "separator" as const,
+            { label: t("queues.new"), icon: <Plus />, onSelect: () => openQueueDialog({ mode: "create" }) },
+          ]}
+          onClose={() => setTopQueuesMenu(null)}
+        />
+      )}
       <div className="sidebar-bottom">
-        <button className="nav-item" aria-current={view === "extensions"} onClick={() => setView("extensions")}>
+        <button className="nav-item" title={t("nav.extensions")} aria-current={view === "extensions"} onClick={() => setView("extensions")}>
           <Puzzle aria-hidden="true" />
           <span>{t("nav.extensions")}</span>
         </button>
-        <button className="nav-item" aria-current={view === "settings"} onClick={() => setView("settings")}>
+        <button className="nav-item" title={t("nav.settings")} aria-current={view === "settings"} onClick={() => setView("settings")}>
           <Settings aria-hidden="true" />
           <span>{t("nav.settings")}</span>
         </button>
-        <button className="nav-item" aria-current={view === "updates"} onClick={() => setView("updates")}>
+        <button className="nav-item" title={t("nav.updates")} aria-current={view === "updates"} onClick={() => setView("updates")}>
           <CircleArrowUp aria-hidden="true" />
           <span>{t("nav.updates")}</span>
           {updateAvailable && <span className="nav-dot" role="status" aria-label={t("updates.badge")} title={t("updates.badge")} />}
         </button>
-        <button className="nav-item" aria-current={view === "about"} onClick={() => setView("about")}>
+        <button className="nav-item" title={t("nav.about")} aria-current={view === "about"} onClick={() => setView("about")}>
           <Info aria-hidden="true" />
           <span>{t("nav.about")}</span>
         </button>

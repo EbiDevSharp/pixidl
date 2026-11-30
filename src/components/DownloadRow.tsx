@@ -8,7 +8,7 @@ import type { Download } from "../types";
 import { FileIcon } from "./FileIcon";
 import { ProgressBar, type BarTone } from "./ProgressBar";
 import { Menu, type MenuEntry } from "./Menu";
-import { formatBytes, formatEta, formatPercent, formatRelative, formatSpeed, percent } from "../lib/format";
+import { formatBytes, formatDate, formatEta, formatPercent, formatRelative, formatSpeed, percent } from "../lib/format";
 import { useDownloadActions } from "../hooks/useDownloadActions";
 import { useUi } from "../stores/ui";
 import { MAIN_QUEUE_ID, queueName, useQueues } from "../stores/queues";
@@ -55,6 +55,7 @@ export const DownloadRow = memo(function DownloadRow({
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const queues = useQueues((s) => s.queues);
   const speedUnit = useSettings((s) => s.settings?.speedUnit ?? "bytes_binary");
+  const calendar = useSettings((s) => s.settings?.calendarSystem);
   const queue = queues.find((q) => q.id === d.queueId);
   const queueStopped = !!queue && !queue.running;
   const customQueueLabel = queue && queue.id !== MAIN_QUEUE_ID ? queueName(queue, t) : null;
@@ -87,7 +88,7 @@ export const DownloadRow = memo(function DownloadRow({
       meta = (
         <span>
           {d.scheduledAt
-            ? t("status.scheduled", { time: new Intl.DateTimeFormat(lang, { dateStyle: "short", timeStyle: "short" }).format(new Date(d.scheduledAt)) })
+            ? t("status.scheduled", { time: formatDate(d.scheduledAt, lang, calendar, "short") })
             : d.retryCount > 0
               ? `${t("status.retrying", { count: d.retryCount })} · ${errorText ?? ""}`
               : queueStopped
@@ -105,7 +106,7 @@ export const DownloadRow = memo(function DownloadRow({
       ) : (
         <>
           <span className="ok"><CheckCircle2 aria-hidden="true" />{t("status.completed")}</span>
-          <span>{formatRelative(d.completedAt, Date.now(), lang)}</span>
+          <span>{formatRelative(d.completedAt, Date.now(), lang, calendar)}</span>
         </>
       );
       break;

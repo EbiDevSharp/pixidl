@@ -23,7 +23,7 @@ vi.mock("../services/api", async (orig) => {
   };
 });
 
-const REPO = "https://github.com/BARZANGHATEA/pixidl";
+const REPO = "https://github.com/EbiDevSharp/pixidl";
 
 const release: ReleaseInfo = {
   version: "1.2.0",

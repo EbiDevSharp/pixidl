@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ArrowDown, ArrowUp, Check, Gauge } from "lucide-react";
 import { useDownloads } from "../stores/downloads";
 import { useSettings } from "../stores/settings";
-import { formatSpeed } from "../lib/format";
+import { defaultLimitUnitFor, formatSpeed, LIMIT_UNITS, type LimitUnit } from "../lib/format";
 
 const LIMITS = [null, 256 * 1024, 512 * 1024, 1024 ** 2, 2 * 1024 ** 2, 5 * 1024 ** 2, 10 * 1024 ** 2];
 
@@ -27,20 +27,17 @@ export function StatusBar() {
   const speedUnit = settings?.speedUnit ?? "bytes_binary";
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [customVal, setCustomVal] = useState("");
-  const [customUnit, setCustomUnit] = useState<"kb" | "mb">("mb");
+  const [customUnit, setCustomUnit] = useState<LimitUnit>(() => defaultLimitUnitFor(speedUnit));
   const popRef = useRef<HTMLDivElement>(null);
   const limit = settings?.globalSpeedLimitBps ?? null;
 
   useEffect(() => {
     if (!menu) return;
+    const preferred = defaultLimitUnitFor(speedUnit);
+    setCustomUnit(preferred);
     if (limit) {
-      if (limit >= 1024 * 1024 && limit % (1024 * 1024) === 0) {
-        setCustomVal(String(limit / (1024 * 1024)));
-        setCustomUnit("mb");
-      } else {
-        setCustomVal(String(Math.round((limit / 1024) * 10) / 10));
-        setCustomUnit("kb");
-      }
+      const u = LIMIT_UNITS.find((x) => x.id === preferred) ?? LIMIT_UNITS[1];
+      setCustomVal(String(Math.round((limit / u.toBps) * 100) / 100));
     } else {
       setCustomVal("");
     }
@@ -56,21 +53,21 @@ export function StatusBar() {
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
     };
-  }, [menu, limit]);
+  }, [menu, limit, speedUnit]);
 
   const applyCustom = () => {
     const v = Number.parseFloat(customVal.replace(",", "."));
     if (!Number.isFinite(v) || v <= 0) {
       void update({ globalSpeedLimitBps: null });
     } else {
-      const mult = customUnit === "mb" ? 1024 * 1024 : 1024;
-      void update({ globalSpeedLimitBps: Math.round(v * mult) });
+      const u = LIMIT_UNITS.find((x) => x.id === customUnit) ?? LIMIT_UNITS[1];
+      void update({ globalSpeedLimitBps: Math.max(1, Math.round(v * u.toBps)) });
     }
     setMenu(null);
   };
 
   const posStyle = menu
-    ? { left: Math.max(8, Math.min(menu.x, window.innerWidth - 286)), bottom: Math.max(44, window.innerHeight - menu.y) }
+    ? { left: Math.max(8, Math.min(menu.x, window.innerWidth - 294)), bottom: Math.max(44, window.innerHeight - menu.y) }
     : undefined;
 
   return (
@@ -132,10 +129,11 @@ export function StatusBar() {
               className="select"
               aria-label={t("statusbar.customUnit")}
               value={customUnit}
-              onChange={(e) => setCustomUnit(e.target.value as "kb" | "mb")}
+              onChange={(e) => setCustomUnit(e.target.value as LimitUnit)}
             >
-              <option value="kb">KB/s</option>
-              <option value="mb">MB/s</option>
+              {LIMIT_UNITS.map((u) => (
+                <option key={u.id} value={u.id}>{u.label}</option>
+              ))}
             </select>
             <button type="submit" className="btn sm primary">{t("actions.save")}</button>
           </form>

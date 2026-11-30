@@ -495,5 +495,32 @@
   },
   "noLinksInArea": {
     "message": "No downloadable links found in the selected area."
+  },
+  "copyLink": {
+    "message": "Copy link"
+  },
+  "copyOne": {
+    "message": "Copy"
+  },
+  "copiedShort": {
+    "message": "Copied"
+  },
+  "copiedOne": {
+    "message": "Link copied to clipboard"
+  },
+  "copySelected": {
+    "message": "Copy selected"
+  },
+  "copiedMany": {
+    "message": "Copied $1 links to clipboard"
+  },
+  "exportTxt": {
+    "message": "Export .txt"
+  },
+  "exportedMany": {
+    "message": "Exported $1 links to .txt"
+  },
+  "copyFailed": {
+    "message": "Could not copy to clipboard"
   }
 }

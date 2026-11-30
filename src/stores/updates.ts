@@ -5,7 +5,7 @@ import { create } from "zustand";
 import { api, toCommandError } from "../services/api";
 import type { CommandError, UpdateEvent, UpdateStatus } from "../types";
 
-export const REPO_URL = "https://github.com/BARZANGHATEA/pixidl";
+export const REPO_URL = "https://github.com/EbiDevSharp/pixidl";
 export const RELEASES_URL = `${REPO_URL}/releases`;
 
 export type UpdatePhase = "idle" | "checking" | "downloading" | "verifying" | "ready" | "installing";

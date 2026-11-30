@@ -8,6 +8,7 @@ import { api } from "../services/api";
 import { useDownloadActions } from "../hooks/useDownloadActions";
 import { DownloadSegments } from "./SegmentMap";
 import { formatBytes, formatDate, limitToMBps, parseLimitMBps } from "../lib/format";
+import { DateTimePicker } from "./DateTimePicker";
 import type { DownloadEvent, Priority } from "../types";
 
 function toLocalInput(iso: string | null): string {
@@ -20,6 +21,7 @@ function toLocalInput(iso: string | null): string {
 export function DetailsDrawer() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
+  const calendar = useSettings((s) => s.settings?.calendarSystem);
   const id = useUi((s) => s.detailsId);
   const close = () => useUi.getState().showDetails(null);
   const d = useDownloads((s) => (id ? s.byId[id] : undefined));
@@ -90,9 +92,9 @@ export function DetailsDrawer() {
           <dd>{yesNo(d.resumable)}</dd>
           {d.infoHash && (<><dt>{t("details.infoHash")}</dt><dd className="mono">{d.infoHash}</dd></>)}
           <dt>{t("details.added")}</dt>
-          <dd>{formatDate(d.createdAt, lang)}</dd>
-          {d.startedAt && (<><dt>{t("details.started")}</dt><dd>{formatDate(d.startedAt, lang)}</dd></>)}
-          {d.completedAt && (<><dt>{t("details.completedAt")}</dt><dd>{formatDate(d.completedAt, lang)}</dd></>)}
+          <dd>{formatDate(d.createdAt, lang, calendar)}</dd>
+          {d.startedAt && (<><dt>{t("details.started")}</dt><dd>{formatDate(d.startedAt, lang, calendar)}</dd></>)}
+          {d.completedAt && (<><dt>{t("details.completedAt")}</dt><dd>{formatDate(d.completedAt, lang, calendar)}</dd></>)}
         </dl>
 
         {d.engine === "http" && d.status !== "completed" && (
@@ -133,14 +135,13 @@ export function DetailsDrawer() {
             <div className="field">
               <label htmlFor="d-schedule">{t("details.scheduleAt")}</label>
               <div className="row">
-                <input
+                <DateTimePicker
                   id="d-schedule"
-                  type="datetime-local"
-                  className="input"
                   value={schedule}
-                  onChange={(e) => {
-                    setSchedule(e.target.value);
-                    if (e.target.value) a.schedule(d, new Date(e.target.value).toISOString());
+                  ariaLabel={t("details.scheduleAt")}
+                  onChange={(val) => {
+                    setSchedule(val);
+                    if (val) a.schedule(d, new Date(val).toISOString());
                   }}
                 />
                 {d.scheduledAt && (
@@ -157,7 +158,7 @@ export function DetailsDrawer() {
             <ul className="events">
               {[...events].reverse().slice(0, 30).map((e, i) => (
                 <li key={i}>
-                  <span className="muted">{formatDate(e.at, lang)}</span>
+                  <span className="muted">{formatDate(e.at, lang, calendar)}</span>
                   <span className="select-text">{e.kind.replace(/_/g, " ")}{e.message ? ` — ${e.message}` : ""}</span>
                 </li>
               ))}

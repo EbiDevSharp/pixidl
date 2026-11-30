@@ -8,12 +8,14 @@ import { FileIcon } from "../components/FileIcon";
 import { Menu } from "../components/Menu";
 import { useDownloadActions } from "../hooks/useDownloadActions";
 import { formatBytes, formatDate, hostOf } from "../lib/format";
+import { useSettings } from "../stores/settings";
 import { matchesSearch } from "../lib/filters";
 import type { Download } from "../types";
 
 export function HistoryPage() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
+  const calendar = useSettings((s) => s.settings?.calendarSystem);
   const byId = useDownloads((s) => s.byId);
   const { ask, toastError, query, setQuery } = useUi();
   const a = useDownloadActions();
@@ -75,7 +77,7 @@ export function HistoryPage() {
                       <span className="truncate" title={d.filename}>{d.filename}</span>
                     </div>
                   </td>
-                  <td className="muted">{formatDate(d.completedAt ?? d.updatedAt, lang)}</td>
+                  <td className="muted">{formatDate(d.completedAt ?? d.updatedAt, lang, calendar)}</td>
                   <td className="muted">{formatBytes(d.totalBytes ?? d.downloadedBytes, lang)}</td>
                   <td className="muted">{d.category}</td>
                   <td className="muted truncate" style={{ maxWidth: 180 }} title={d.originalUrl}>{hostOf(d.originalUrl) || "—"}</td>

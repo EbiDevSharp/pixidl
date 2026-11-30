@@ -27,6 +27,42 @@ pub enum Theme {
     System,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum CalendarSystem {
+    /// Uses Solar Hijri (Jalali) for Persian UI and Gregorian for other languages.
+    #[default]
+    Auto,
+    Gregorian,
+    Jalali,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum NavMode {
+    #[default]
+    Full,
+    Compact,
+    Rail,
+    Top,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ColorScheme {
+    #[default]
+    Default,
+    Ocean,
+    Emerald,
+    Sunset,
+    Rose,
+    Midnight,
+    Nord,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
@@ -35,25 +71,42 @@ pub enum ProxyMode {
     None,
     /// Use the system proxy (environment / OS settings).
     System,
-    /// Use the URL in `proxy_url` (http://, https:// or socks5://).
+    /// Use manual HTTP/HTTPS or SOCKS4/SOCKS5 proxy settings.
     Manual,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
+pub enum SocksVersion {
+    Socks4,
+    #[default]
+    Socks5,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
 pub enum SpeedUnit {
-    /// Binary bytes/s: KB/s, MB/s (1024-based).
+    /// Binary bytes/s: auto B/s, KB/s, MB/s, GB/s (1024-based).
     #[default]
     BytesBinary,
-    /// Decimal bytes/s: KB/s, MB/s (1000-based).
+    /// Decimal bytes/s: auto B/s, KB/s, MB/s, GB/s (1000-based).
     BytesDecimal,
-    /// IEC binary bytes/s: KiB/s, MiB/s (1024-based).
+    /// IEC binary bytes/s: auto B/s, KiB/s, MiB/s, GiB/s (1024-based).
     BytesIec,
-    /// Decimal bits/s: Kbps, Mbps (1000-based, ×8).
+    /// Decimal bits/s: auto bps, Kbps, Mbps, Gbps (1000-based, ×8).
     BitsDecimal,
-    /// Binary bits/s: Kibps, Mibps (1024-based, ×8).
+    /// Binary bits/s: auto bps, Kibps, Mibps, Gibps (1024-based, ×8).
     BitsBinary,
+    /// Fixed KB/s (1024-based).
+    KbFixed,
+    /// Fixed MB/s (1024-based).
+    MbFixed,
+    /// Fixed Kbps (1000-based, ×8).
+    KbitFixed,
+    /// Fixed Mbps (1000-based, ×8).
+    MbitFixed,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
@@ -113,6 +166,7 @@ impl Default for ScheduleSettings {
 pub struct Settings {
     // General
     pub language: String,
+    pub calendar_system: CalendarSystem,
     pub launch_at_startup: bool,
     pub start_minimized: bool,
     pub minimize_to_tray: bool,
@@ -140,6 +194,18 @@ pub struct Settings {
     pub global_upload_limit_bps: Option<u64>,
     pub proxy_mode: ProxyMode,
     pub proxy_url: String,
+    pub proxy_host: String,
+    pub proxy_port: u16,
+    pub proxy_username: String,
+    pub proxy_password: String,
+    pub proxy_use_http: bool,
+    pub proxy_use_https: bool,
+    pub socks_enabled: bool,
+    pub socks_version: SocksVersion,
+    pub socks_host: String,
+    pub socks_port: u16,
+    pub socks_username: String,
+    pub socks_password: String,
     pub connect_timeout_secs: u32,
     pub read_timeout_secs: u32,
     pub retry_count: u32,
@@ -147,8 +213,19 @@ pub struct Settings {
 
     // Appearance
     pub theme: Theme,
+    pub color_scheme: ColorScheme,
     pub accent_color: String,
+    pub nav_mode: NavMode,
+    pub nav_auto_collapse: bool,
     pub speed_unit: SpeedUnit,
+    /// Interface zoom percentage (50–150, default 100).
+    pub ui_scale: u32,
+    /// Last saved main window geometry (restored on next launch).
+    pub window_width: Option<u32>,
+    pub window_height: Option<u32>,
+    pub window_x: Option<i32>,
+    pub window_y: Option<i32>,
+    pub window_maximized: bool,
 
     // Notifications
     pub notify_completed: bool,
@@ -163,6 +240,22 @@ pub struct Settings {
     pub allowed_extension_ids: Vec<String>,
     /// Firefox add-on IDs allowed to talk to the native host.
     pub allowed_firefox_ids: Vec<String>,
+    /// Special keys that prevent capturing a clicked link.
+    pub prevent_download_keys_enabled: bool,
+    pub prevent_download_keys: Vec<String>,
+    /// Special keys that force capturing a clicked link.
+    pub force_download_keys_enabled: bool,
+    pub force_download_keys: Vec<String>,
+    /// While holding force keys, ignore web pages, images, and scripts.
+    pub force_ignore_web_assets: bool,
+    /// File extensions to automatically capture (empty = all downloadable files).
+    pub capture_include_extensions: Vec<String>,
+    /// File extensions to never capture automatically.
+    pub capture_exclude_extensions: Vec<String>,
+    /// Sites/domains whose links are always captured.
+    pub capture_force_sites: Vec<String>,
+    /// Sites/domains whose links are never captured automatically.
+    pub capture_exclude_sites: Vec<String>,
 
     // Engines
     pub ytdlp_path: String,
@@ -197,6 +290,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             language: "en".into(),
+            calendar_system: CalendarSystem::Auto,
             launch_at_startup: false,
             start_minimized: false,
             minimize_to_tray: true,
@@ -215,13 +309,34 @@ impl Default for Settings {
             global_upload_limit_bps: None,
             proxy_mode: ProxyMode::System,
             proxy_url: String::new(),
+            proxy_host: String::new(),
+            proxy_port: 8080,
+            proxy_username: String::new(),
+            proxy_password: String::new(),
+            proxy_use_http: true,
+            proxy_use_https: true,
+            socks_enabled: false,
+            socks_version: SocksVersion::Socks5,
+            socks_host: String::new(),
+            socks_port: 1080,
+            socks_username: String::new(),
+            socks_password: String::new(),
             connect_timeout_secs: 20,
             read_timeout_secs: 60,
             retry_count: 3,
             retry_delay_secs: 3,
             theme: Theme::System,
+            color_scheme: ColorScheme::Default,
             accent_color: "#2563EB".into(),
+            nav_mode: NavMode::Full,
+            nav_auto_collapse: true,
             speed_unit: SpeedUnit::BytesBinary,
+            ui_scale: 100,
+            window_width: None,
+            window_height: None,
+            window_x: None,
+            window_y: None,
+            window_maximized: false,
             notify_completed: true,
             notify_failed: true,
             notify_queue_finished: true,
@@ -229,6 +344,15 @@ impl Default for Settings {
             browser_integration: true,
             allowed_extension_ids: Vec::new(),
             allowed_firefox_ids: Vec::new(),
+            prevent_download_keys_enabled: true,
+            prevent_download_keys: vec!["Alt".into()],
+            force_download_keys_enabled: false,
+            force_download_keys: vec!["Ins".into()],
+            force_ignore_web_assets: true,
+            capture_include_extensions: Vec::new(),
+            capture_exclude_extensions: Vec::new(),
+            capture_force_sites: Vec::new(),
+            capture_exclude_sites: Vec::new(),
             ytdlp_path: String::new(),
             ffmpeg_path: String::new(),
             js_runtime_path: String::new(),
@@ -303,6 +427,35 @@ impl Settings {
         self.read_timeout_secs = self.read_timeout_secs.clamp(5, 600);
         self.retry_count = self.retry_count.min(20);
         self.retry_delay_secs = self.retry_delay_secs.clamp(1, 300);
+        self.ui_scale = self.ui_scale.clamp(50, 150);
+        self.proxy_host = self.proxy_host.trim().to_string();
+        self.proxy_username = self.proxy_username.trim().to_string();
+        self.socks_host = self.socks_host.trim().to_string();
+        self.socks_username = self.socks_username.trim().to_string();
+        self.prevent_download_keys.retain(|k| matches!(k.as_str(), "Alt" | "Shift" | "Ctrl" | "Del"));
+        self.prevent_download_keys.dedup();
+        self.force_download_keys.retain(|k| matches!(k.as_str(), "Alt" | "Shift" | "Ctrl" | "Ins"));
+        self.force_download_keys.dedup();
+        let clean_exts = |list: &mut Vec<String>| {
+            *list = list
+                .iter()
+                .map(|s| s.trim().trim_start_matches('.').to_ascii_lowercase())
+                .filter(|s| !s.is_empty() && s.len() <= 16 && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '*'))
+                .collect();
+            list.dedup();
+        };
+        clean_exts(&mut self.capture_include_extensions);
+        clean_exts(&mut self.capture_exclude_extensions);
+        let clean_sites = |list: &mut Vec<String>| {
+            *list = list
+                .iter()
+                .map(|s| s.trim().to_ascii_lowercase())
+                .filter(|s| !s.is_empty() && s.len() <= 253 && !s.chars().any(char::is_whitespace))
+                .collect();
+            list.dedup();
+        };
+        clean_sites(&mut self.capture_force_sites);
+        clean_sites(&mut self.capture_exclude_sites);
         if matches!(self.global_speed_limit_bps, Some(0)) {
             self.global_speed_limit_bps = None;
         }
@@ -329,16 +482,17 @@ impl Settings {
         self.extra_download_dirs.retain(|d| std::path::Path::new(d).is_absolute());
         self.extra_download_dirs.dedup();
         if self.proxy_mode == ProxyMode::Manual {
+            if self.socks_enabled && !self.socks_host.is_empty() && self.socks_port > 0 {
+                let scheme = match self.socks_version {
+                    SocksVersion::Socks4 => "socks4",
+                    SocksVersion::Socks5 => "socks5h",
+                };
+                self.proxy_url = format!("{scheme}://{}:{}", self.socks_host, self.socks_port);
+            } else if !self.proxy_host.is_empty() && self.proxy_port > 0 {
+                self.proxy_url = format!("http://{}:{}", self.proxy_host, self.proxy_port);
+            }
             match url::Url::parse(self.proxy_url.trim()) {
-                Ok(u) if ["http", "https", "socks5", "socks5h"].contains(&u.scheme()) => {
-                    if !u.username().is_empty() || u.password().is_some() {
-                        problems.push("Proxy credentials are not stored; use an unauthenticated proxy".into());
-                        let mut u = u.clone();
-                        let _ = u.set_username("");
-                        let _ = u.set_password(None);
-                        self.proxy_url = u.to_string();
-                    }
-                }
+                Ok(u) if ["http", "https", "socks4", "socks5", "socks5h"].contains(&u.scheme()) => {}
                 _ => {
                     problems.push("Invalid proxy URL".into());
                     self.proxy_mode = ProxyMode::System;
@@ -426,12 +580,12 @@ mod tests {
         let mut s = Settings { accent_color: "red".into(), ..Default::default() };
         s.schedule.start_time = "25:00".into();
         s.proxy_mode = ProxyMode::Manual;
-        s.proxy_url = "socks5://user:pw@127.0.0.1:1080".into();
+        s.proxy_url = "not-a-valid-proxy".into();
         s.allowed_extension_ids = vec!["abcdefghijklmnopabcdefghijklmnop".into(), "bad".into()];
         let p = s.validate();
         assert_eq!(s.accent_color, "#2563EB");
         assert_eq!(s.schedule.start_time, "23:00");
-        assert!(!s.proxy_url.contains("pw"));
+        assert_eq!(s.proxy_mode, ProxyMode::System);
         assert_eq!(s.allowed_extension_ids.len(), 1);
         assert!(p.len() >= 3);
     }

@@ -301,6 +301,11 @@ pub async fn update_settings(app: AppHandle, state: State<'_, AppState>, setting
             tracing::warn!(error = %e, "autostart change failed");
         }
     }
+    if before.ui_scale != after.ui_scale {
+        if let Some(w) = app.get_webview_window("main") {
+            crate::apply_ui_scale(&w, after.ui_scale);
+        }
+    }
     if before.browser_integration != after.browser_integration || before.allowed_extension_ids != after.allowed_extension_ids || before.allowed_firefox_ids != after.allowed_firefox_ids {
         crate::apply_browser_integration(&app).await;
     }
@@ -624,4 +629,143 @@ pub fn install_update(app: AppHandle) -> CmdResult<()> {
 #[tauri::command]
 pub fn open_project_page(app: AppHandle, url: Option<String>) -> CmdResult<()> {
     crate::updates::open_page(&app, url)
+}
+
+
+// ------------------------------------------------------------------ link export/import & settings backup
+
+/// Writes a list of URLs (one per line) to a user-chosen `.txt` file.
+#[tauri::command]
+pub fn export_links_file(path: String, links: Vec<String>) -> CmdResult<u32> {
+    let p = PathBuf::from(path.trim());
+    if p.as_os_str().is_empty() {
+        return Err(CommandError::msg(ErrorKind::Filesystem, "Destination file path is empty"));
+    }
+    let clean: Vec<String> = links.into_iter().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+    let content = if clean.is_empty() { String::new() } else { format!("{}\n", clean.join("\n")) };
+    std::fs::write(&p, content.as_bytes()).map_err(|e| CommandError::from(pixidl_core::DownloadError::from_io(&e)))?;
+    Ok(clean.len() as u32)
+}
+
+/// Reads a user-chosen `.txt` or `.html` file (up to 10 MiB).
+/// For Aparat HTML pages containing `data-uid="..."`, extracts unique
+/// `https://www.aparat.com/v/<uid>` links automatically.
+#[tauri::command]
+pub fn import_links_file(path: String) -> CmdResult<String> {
+    let p = PathBuf::from(path.trim());
+    let meta = std::fs::metadata(&p).map_err(|e| CommandError::from(pixidl_core::DownloadError::from_io(&e)))?;
+    if !meta.is_file() || meta.len() > 10 * 1024 * 1024 {
+        return Err(CommandError::msg(ErrorKind::Filesystem, "File must be smaller than 10 MB"));
+    }
+    let raw = std::fs::read_to_string(&p).map_err(|e| CommandError::from(pixidl_core::DownloadError::from_io(&e)))?;
+    let is_html = p
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("html") || e.eq_ignore_ascii_case("htm"));
+    if is_html || raw.contains("data-uid") {
+        let links = pixidl_core::engines::video::extract_aparat_links_from_html(&raw);
+        if !links.is_empty() {
+            return Ok(links.join("\n"));
+        }
+    }
+    Ok(raw)
+}
+
+/// Exports settings (and optionally queues) to a versioned JSON backup file.
+#[tauri::command]
+pub fn export_settings_backup(
+    state: State<'_, AppState>,
+    path: String,
+    include_queues: bool,
+    include_sensitive: bool,
+) -> CmdResult<()> {
+    let p = PathBuf::from(path.trim());
+    let s = (*state.mgr.settings()).clone();
+    let mut settings_val = serde_json::to_value(&s).map_err(|e| CommandError::msg(ErrorKind::Unknown, e.to_string()))?;
+    if !include_sensitive {
+        if let Some(obj) = settings_val.as_object_mut() {
+            for key in [
+                "defaultDownloadDir",
+                "extraDownloadDirs",
+                "ytdlpPath",
+                "ffmpegPath",
+                "jsRuntimePath",
+                "proxyPassword",
+                "socksPassword",
+            ] {
+                obj.remove(key);
+            }
+        }
+    }
+    let mut root = serde_json::json!({
+        "version": 1,
+        "appVersion": pixidl_core::APP_VERSION,
+        "exportedAt": pixidl_core::db::now(),
+        "settings": settings_val,
+    });
+    if include_queues {
+        let queues = state.mgr.queues()?;
+        if let Some(obj) = root.as_object_mut() {
+            obj.insert("queues".into(), serde_json::to_value(&queues).unwrap_or_default());
+        }
+    }
+    let pretty = serde_json::to_string_pretty(&root).map_err(|e| CommandError::msg(ErrorKind::Unknown, e.to_string()))?;
+    std::fs::write(&p, format!("{pretty}\n").as_bytes()).map_err(|e| CommandError::from(pixidl_core::DownloadError::from_io(&e)))?;
+    Ok(())
+}
+
+/// Imports and validates settings (and optional queues) from a JSON backup file.
+#[tauri::command]
+pub async fn import_settings_backup(app: AppHandle, state: State<'_, AppState>, path: String) -> CmdResult<Vec<String>> {
+    let p = PathBuf::from(path.trim());
+    let meta = std::fs::metadata(&p).map_err(|e| CommandError::from(pixidl_core::DownloadError::from_io(&e)))?;
+    if !meta.is_file() || meta.len() > 2 * 1024 * 1024 {
+        return Err(CommandError::msg(ErrorKind::Filesystem, "Backup file must be smaller than 2 MB"));
+    }
+    let raw = std::fs::read_to_string(&p).map_err(|e| CommandError::from(pixidl_core::DownloadError::from_io(&e)))?;
+    let val: serde_json::Value = serde_json::from_str(&raw).map_err(|e| CommandError::msg(ErrorKind::Unknown, format!("Invalid backup JSON: {e}")))?;
+    let settings_obj = val
+        .get("settings")
+        .and_then(|v| v.as_object())
+        .ok_or_else(|| CommandError::msg(ErrorKind::Unknown, "Backup file has no settings object"))?;
+
+    // Merge imported keys onto current settings so omitted machine-specific paths stay valid.
+    let current = (*state.mgr.settings()).clone();
+    let mut base = serde_json::to_value(&current).map_err(|e| CommandError::msg(ErrorKind::Unknown, e.to_string()))?;
+    let mut ignored = Vec::new();
+    if let Some(base_obj) = base.as_object_mut() {
+        for (k, v) in settings_obj {
+            if !base_obj.contains_key(k) {
+                continue;
+            }
+            let prev = base_obj.insert(k.clone(), v.clone());
+            if serde_json::from_value::<Settings>(serde_json::Value::Object(base_obj.clone())).is_err() {
+                if let Some(orig) = prev {
+                    base_obj.insert(k.clone(), orig);
+                }
+                ignored.push(format!("Ignored invalid setting: {k}"));
+            }
+        }
+    }
+    let merged: Settings = serde_json::from_value(base).map_err(|e| CommandError::msg(ErrorKind::Unknown, e.to_string()))?;
+    let mut problems = update_settings(app, state.clone(), merged).await?;
+    problems.extend(ignored);
+
+    if let Some(q_arr) = val.get("queues").and_then(|v| v.as_array()) {
+        let existing = state.mgr.queues().unwrap_or_default();
+        for qv in q_arr {
+            let Ok(q) = serde_json::from_value::<Queue>(qv.clone()) else { continue };
+            if q.is_main() {
+                let _ = state.mgr.set_queue_max_concurrent(MAIN_QUEUE_ID, q.max_concurrent);
+                let _ = state.mgr.set_queue_speed_limit(MAIN_QUEUE_ID, q.speed_limit_bps);
+                let _ = state.mgr.set_queue_schedule(MAIN_QUEUE_ID, q.schedule);
+            } else if !existing.iter().any(|e| e.name.eq_ignore_ascii_case(&q.name)) {
+                if let Ok(created) = state.mgr.create_queue(&q.name, q.max_concurrent) {
+                    let _ = state.mgr.set_queue_speed_limit(&created.id, q.speed_limit_bps);
+                    let _ = state.mgr.set_queue_schedule(&created.id, q.schedule);
+                }
+            }
+        }
+    }
+    Ok(problems)
 }

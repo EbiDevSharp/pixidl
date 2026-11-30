@@ -102,7 +102,12 @@ function buildRow(item) {
   host.dir = "ltr";
   sub.append(host, el("span", "err"));
   main.append(name, sub);
-  row.append(box, typeBadge(item.type), main, el("div", "size"));
+  const copyBtn = el("button", "copy-one", t("copyOne"));
+  copyBtn.type = "button";
+  copyBtn.tabIndex = -1;
+  copyBtn.title = t("copyLink");
+  copyBtn.setAttribute("aria-label", t("copyLink"));
+  row.append(box, typeBadge(item.type), main, el("div", "size"), copyBtn);
   item.row = row;
   setRowSelected(item, item.selected);
   updateRow(item);
@@ -223,6 +228,8 @@ function updateSummary() {
   $("summary").textContent = size ? t("selectedWithSize", [String(selected.length), size]) : t("selectedCount", [String(selected.length)]);
   $("send").disabled = selected.length === 0 || sending;
   $("send-paused").disabled = selected.length === 0 || sending;
+  $("copy-selected").disabled = selected.length === 0;
+  $("export-txt").disabled = selected.length === 0;
 }
 
 function setStatus(text, kind = "") {
@@ -263,10 +270,72 @@ function selectVisible(selected) {
   updateSummary();
 }
 
+async function copyText(text) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.append(ta);
+  ta.select();
+  document.execCommand("copy");
+  ta.remove();
+}
+
+async function copySingle(item, btn) {
+  try {
+    await copyText(item.url);
+    btn.classList.add("copied");
+    btn.textContent = t("copiedShort");
+    setStatus(t("copiedOne"), "ok");
+    setTimeout(() => {
+      btn.classList.remove("copied");
+      btn.textContent = t("copyOne");
+    }, 1200);
+  } catch {
+    setStatus(t("copyFailed"), "error");
+  }
+}
+
+async function copySelected() {
+  const chosen = visible.filter((item) => item.selected);
+  if (chosen.length === 0) return;
+  try {
+    await copyText(chosen.map((item) => item.url).join("\n"));
+    setStatus(t("copiedMany", [String(chosen.length)]), "ok");
+  } catch {
+    setStatus(t("copyFailed"), "error");
+  }
+}
+
+function exportSelectedTxt() {
+  const chosen = visible.filter((item) => item.selected);
+  if (chosen.length === 0) return;
+  const blob = new Blob([chosen.map((item) => item.url).join("\n") + "\n"], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "pixidl-links.txt";
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setStatus(t("exportedMany", [String(chosen.length)]), "ok");
+}
+
 function onListClick(event) {
   const row = event.target.closest(".row");
   if (!row) return;
   const item = items[Number(row.dataset.index)];
+  const copyBtn = event.target.closest(".copy-one");
+  if (copyBtn) {
+    event.stopPropagation();
+    void copySingle(item, copyBtn);
+    return;
+  }
   toggle(item);
   setRovingFocus(visible.indexOf(item));
 }
@@ -435,6 +504,8 @@ async function main() {
   $("select-all").addEventListener("click", () => selectVisible(true));
   $("select-invert").addEventListener("click", invertVisible);
   $("select-none").addEventListener("click", () => selectVisible(false));
+  $("copy-selected").addEventListener("click", () => void copySelected());
+  $("export-txt").addEventListener("click", exportSelectedTxt);
   $("cancel").addEventListener("click", () => window.close());
   $("send").addEventListener("click", () => send(false));
   $("send-paused").addEventListener("click", () => send(true));

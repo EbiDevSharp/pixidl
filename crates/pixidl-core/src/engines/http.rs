@@ -72,9 +72,39 @@ pub fn client_builder(s: &Settings) -> Result<reqwest::ClientBuilder> {
         ProxyMode::None => b = b.no_proxy(),
         ProxyMode::System => {} // reqwest honours HTTP(S)_PROXY / ALL_PROXY
         ProxyMode::Manual => {
-            let p = reqwest::Proxy::all(s.proxy_url.trim())
-                .map_err(|e| DownloadError::new(ErrorKind::NetworkUnavailable, "Invalid proxy").with_detail(e.to_string()))?;
-            b = b.proxy(p);
+            if s.socks_enabled && !s.socks_host.trim().is_empty() && s.socks_port > 0 {
+                let target = format!("socks5h://{}:{}", s.socks_host.trim(), s.socks_port);
+                let mut p = reqwest::Proxy::all(&target)
+                    .map_err(|e| DownloadError::new(ErrorKind::NetworkUnavailable, "Invalid SOCKS proxy").with_detail(e.to_string()))?;
+                if !s.socks_username.trim().is_empty() {
+                    p = p.basic_auth(s.socks_username.trim(), &s.socks_password);
+                }
+                b = b.proxy(p);
+            } else if !s.proxy_host.trim().is_empty() && s.proxy_port > 0 {
+                let target = format!("http://{}:{}", s.proxy_host.trim(), s.proxy_port);
+                if s.proxy_use_http {
+                    let mut p = reqwest::Proxy::http(&target)
+                        .map_err(|e| DownloadError::new(ErrorKind::NetworkUnavailable, "Invalid HTTP proxy").with_detail(e.to_string()))?;
+                    if !s.proxy_username.trim().is_empty() {
+                        p = p.basic_auth(s.proxy_username.trim(), &s.proxy_password);
+                    }
+                    b = b.proxy(p);
+                }
+                if s.proxy_use_https {
+                    let mut p = reqwest::Proxy::https(&target)
+                        .map_err(|e| DownloadError::new(ErrorKind::NetworkUnavailable, "Invalid HTTPS proxy").with_detail(e.to_string()))?;
+                    if !s.proxy_username.trim().is_empty() {
+                        p = p.basic_auth(s.proxy_username.trim(), &s.proxy_password);
+                    }
+                    b = b.proxy(p);
+                }
+            } else {
+                let raw = s.proxy_url.trim();
+                let effective = if raw.starts_with("socks4://") { raw.replacen("socks4://", "socks5://", 1) } else { raw.to_string() };
+                let p = reqwest::Proxy::all(&effective)
+                    .map_err(|e| DownloadError::new(ErrorKind::NetworkUnavailable, "Invalid proxy").with_detail(e.to_string()))?;
+                b = b.proxy(p);
+            }
         }
     }
     Ok(b)

@@ -495,5 +495,32 @@
   },
   "noLinksInArea": {
     "message": "لینک قابل دانلودی در محدوده انتخاب‌شده پیدا نشد."
+  },
+  "copyLink": {
+    "message": "کپی لینک"
+  },
+  "copyOne": {
+    "message": "کپی"
+  },
+  "copiedShort": {
+    "message": "کپی شد"
+  },
+  "copiedOne": {
+    "message": "لینک در کلیپ‌بورد کپی شد"
+  },
+  "copySelected": {
+    "message": "کپی انتخاب‌شده‌ها"
+  },
+  "copiedMany": {
+    "message": "$1 لینک در کلیپ‌بورد کپی شد"
+  },
+  "exportTxt": {
+    "message": "خروجی .txt"
+  },
+  "exportedMany": {
+    "message": "$1 لینک در فایل متنی ذخیره شد"
+  },
+  "copyFailed": {
+    "message": "کپی در کلیپ‌بورد انجام نشد"
   }
 }

@@ -7,61 +7,39 @@ cd /d "%~dp0"
 :MAIN_MENU
 cls
 set "CUR_BRANCH=N/A"
+set "CUR_VER=N/A"
+set "EXT_VER=N/A"
 for /f "delims=" %%B in ('git rev-parse --abbrev-ref HEAD 2^>nul') do set "CUR_BRANCH=%%B"
+for /f "delims=" %%V in ('node -p "require('./package.json').version" 2^>nul') do set "CUR_VER=%%V"
+for /f "delims=" %%E in ('node -p "require('./browser-extension/manifest.base.json').version" 2^>nul') do set "EXT_VER=%%E"
 
 echo ========================================================================
 echo                     pixidl - Developer ^& Git Toolkit
 echo ========================================================================
 echo   Project Dir : %CD%
+echo   App Version : !CUR_VER!    ^|    Ext Version : !EXT_VER!
 echo   Git Branch  : !CUR_BRANCH!
 echo ========================================================================
 echo.
-echo   [ SETUP ^& DEV ]
-echo     1.  Check Environment (Node / npm / Rust / Cargo / Git)
-echo     2.  First-Time Setup (npm install + prepare:tauri)
-echo     3.  Run Dev Mode (Tauri + Hot Reload)
-echo     4.  Regenerate TypeScript Types from Rust (gen:types)
+echo     1. Setup ^& Dev           (Check Env, Install, Dev Mode, gen:types)
+echo     2. Test ^& Quality        (All Tests, Frontend, Extension, Rust, Lint)
+echo     3. Build ^& Release       (Win64 Installer, Extension, Version, SHA256)
+echo     4. Multi-Platform Builds (Win32, Win64 MSI, Linux WSL, macOS / CI)
+echo     5. Clean Old Builds      (Frontend, Rust, Binaries, Full, Deep)
+echo     6. Git Operations        (Status, Pull, Push, Branches, Log, Repo)
 echo.
-echo   [ TEST ^& LINT ]
-echo     5.  Run ALL Tests (typecheck + Vitest + extension + cargo test)
-echo     6.  Frontend Typecheck ^& Unit Tests (tsc + vitest)
-echo     7.  Browser Extension Tests (node --test)
-echo     8.  Rust Workspace Tests (cargo test --workspace)
-echo     9.  Lint ^& Clippy (tsc + cargo clippy -D warnings)
-echo.
-echo   [ BUILD ^& CLEAN ]
-echo     10. Build Windows NSIS Installer (package:windows)
-echo     11. Build Production App (npm run build)
-echo     12. Build Browser Extension Only (build:extension)
-echo     13. Build Native Host Sidecar Only (build:host)
-echo     14. Fetch / Update Bundled Engines (fetch:engines)
-echo     15. Clean Build Outputs Menu (Old Builds / Rust / Deep Clean)
-echo.
-echo   [ GIT ]
-echo     16. Git Operations Menu (Pull / Push / Fetch / Branches / Log / Repo)
-echo.
-echo     0.  Exit
+echo     0. Exit
 echo ========================================================================
 set "CHOICE="
-set /p "CHOICE=Select an option [0-16]: "
+set /p "CHOICE=Select a menu [0-6]: "
 
-if "%CHOICE%"=="1"  goto ENV_CHECK
-if "%CHOICE%"=="2"  goto FIRST_SETUP
-if "%CHOICE%"=="3"  goto RUN_DEV
-if "%CHOICE%"=="4"  goto GEN_TYPES
-if "%CHOICE%"=="5"  goto TEST_ALL
-if "%CHOICE%"=="6"  goto TEST_FE
-if "%CHOICE%"=="7"  goto TEST_EXT
-if "%CHOICE%"=="8"  goto TEST_RUST
-if "%CHOICE%"=="9"  goto RUN_LINT
-if "%CHOICE%"=="10" goto BUILD_WIN
-if "%CHOICE%"=="11" goto BUILD_PROD
-if "%CHOICE%"=="12" goto BUILD_EXT
-if "%CHOICE%"=="13" goto BUILD_HOST
-if "%CHOICE%"=="14" goto FETCH_ENGINES
-if "%CHOICE%"=="15" goto CLEAN_MENU
-if "%CHOICE%"=="16" goto GIT_MENU
-if "%CHOICE%"=="0"  goto END_SCRIPT
+if "%CHOICE%"=="1" goto SETUP_MENU
+if "%CHOICE%"=="2" goto TEST_MENU
+if "%CHOICE%"=="3" goto BUILD_MENU
+if "%CHOICE%"=="4" goto PLATFORMS_MENU
+if "%CHOICE%"=="5" goto CLEAN_MENU
+if "%CHOICE%"=="6" goto GIT_MENU
+if "%CHOICE%"=="0" goto END_SCRIPT
 
 echo.
 echo Invalid choice. Please try again.
@@ -69,8 +47,33 @@ timeout /t 2 >nul
 goto MAIN_MENU
 
 :: ========================================================================
-:: SETUP & DEV
+:: 1. SETUP & DEV MENU
 :: ========================================================================
+
+:SETUP_MENU
+cls
+echo ========================================================================
+echo                           1. Setup ^& Dev
+echo ========================================================================
+echo.
+echo     1. Check Environment (Node / npm / Rust / Cargo / Git)
+echo     2. First-Time Setup (npm install + prepare:tauri)
+echo     3. Run Dev Mode (Tauri + Hot Reload)
+echo     4. Regenerate TypeScript Types from Rust (gen:types)
+echo     5. Sync Types ^& Build Web (clean TS cache + gen:types + build:web)
+echo.
+echo     0. Back to Main Menu
+echo ========================================================================
+set "S_CHOICE="
+set /p "S_CHOICE=Select an option [0-5]: "
+
+if "%S_CHOICE%"=="1" goto ENV_CHECK
+if "%S_CHOICE%"=="2" goto FIRST_SETUP
+if "%S_CHOICE%"=="3" goto RUN_DEV
+if "%S_CHOICE%"=="4" goto GEN_TYPES
+if "%S_CHOICE%"=="5" goto SYNC_TYPES_WEB
+if "%S_CHOICE%"=="0" goto MAIN_MENU
+goto SETUP_MENU
 
 :ENV_CHECK
 cls
@@ -87,11 +90,11 @@ echo.
 if exist "node_modules" (
     echo   [OK] node_modules exists
 ) else (
-    echo   [!]  node_modules NOT found - run option 2 first
+    echo   [!]  node_modules NOT found - run First-Time Setup
 )
 echo.
 pause
-goto MAIN_MENU
+goto SETUP_MENU
 
 :CHECK_TOOL
 where %~1 >nul 2>&1
@@ -114,16 +117,14 @@ echo.
 echo [1/2] Installing npm dependencies...
 call npm install
 if errorlevel 1 goto CMD_FAIL
-
 echo.
 echo [2/2] Building extension packages and native host sidecar (debug)...
 call npm run prepare:tauri
 if errorlevel 1 goto CMD_FAIL
-
 echo.
-echo [DONE] Project is ready for development and testing!
+echo [DONE] Project is ready!
 pause
-goto MAIN_MENU
+goto SETUP_MENU
 
 :RUN_DEV
 cls
@@ -134,7 +135,7 @@ echo.
 call npm run dev
 if errorlevel 1 goto CMD_FAIL
 pause
-goto MAIN_MENU
+goto SETUP_MENU
 
 :GEN_TYPES
 cls
@@ -142,16 +143,66 @@ echo ========================================================================
 echo   Generating TypeScript Bindings from Rust (ts-rs)
 echo ========================================================================
 echo.
+del /q *.tsbuildinfo 2>nul
+if exist "node_modules\.tmp" del /q "node_modules\.tmp\*.tsbuildinfo" 2>nul
+if exist "node_modules\.tmp" del /q "node_modules\.tmp\*.tsbuildinfo" 2>nul
 call npm run gen:types
 if errorlevel 1 goto CMD_FAIL
 echo.
-echo [DONE] TypeScript types updated.
+echo [DONE] TypeScript types updated ^& stale TS cache cleared.
 pause
-goto MAIN_MENU
+goto SETUP_MENU
+
+:SYNC_TYPES_WEB
+cls
+echo ========================================================================
+echo   Sync Rust Types ^& Build Web Frontend (gen:types + build:web)
+echo ========================================================================
+echo.
+echo [1/3] Clearing stale TypeScript build cache (.tsbuildinfo)...
+del /q *.tsbuildinfo 2>nul
+if exist "node_modules\.tmp" del /q "node_modules\.tmp\*.tsbuildinfo" 2>nul
+if exist "node_modules\.tmp" del /q "node_modules\.tmp\*.tsbuildinfo" 2>nul
+echo [2/3] Regenerating TypeScript types from Rust (npm run gen:types)...
+call npm run gen:types
+if errorlevel 1 goto CMD_FAIL
+echo.
+echo [3/3] Building Web Frontend (npm run build:web)...
+call npm run build:web
+if errorlevel 1 goto CMD_FAIL
+echo.
+echo [DONE] Types synced and web frontend built successfully!
+pause
+goto SETUP_MENU
 
 :: ========================================================================
-:: TEST & LINT
+:: 2. TEST & QUALITY MENU
 :: ========================================================================
+
+:TEST_MENU
+cls
+echo ========================================================================
+echo                         2. Test ^& Quality
+echo ========================================================================
+echo.
+echo     1. Run ALL Tests (typecheck + Vitest + extension + cargo test)
+echo     2. Frontend Typecheck ^& Unit Tests (tsc + vitest)
+echo     3. Browser Extension Tests (node --test)
+echo     4. Rust Workspace Tests (cargo test --workspace)
+echo     5. Lint ^& Clippy (tsc + cargo clippy -D warnings)
+echo.
+echo     0. Back to Main Menu
+echo ========================================================================
+set "T_CHOICE="
+set /p "T_CHOICE=Select an option [0-5]: "
+
+if "%T_CHOICE%"=="1" goto TEST_ALL
+if "%T_CHOICE%"=="2" goto TEST_FE
+if "%T_CHOICE%"=="3" goto TEST_EXT
+if "%T_CHOICE%"=="4" goto TEST_RUST
+if "%T_CHOICE%"=="5" goto RUN_LINT
+if "%T_CHOICE%"=="0" goto MAIN_MENU
+goto TEST_MENU
 
 :TEST_ALL
 cls
@@ -164,7 +215,7 @@ if errorlevel 1 goto CMD_FAIL
 echo.
 echo [DONE] All tests passed!
 pause
-goto MAIN_MENU
+goto TEST_MENU
 
 :TEST_FE
 cls
@@ -179,7 +230,7 @@ if errorlevel 1 goto CMD_FAIL
 echo.
 echo [DONE] Frontend checks and tests passed!
 pause
-goto MAIN_MENU
+goto TEST_MENU
 
 :TEST_EXT
 cls
@@ -187,12 +238,12 @@ echo ========================================================================
 echo   Browser Extension Tests (node --test)
 echo ========================================================================
 echo.
-node --test browser-extension/test/
+node --test browser-extension/test/lib.test.mjs browser-extension/test/settings.test.mjs browser-extension/test/build.test.mjs
 if errorlevel 1 goto CMD_FAIL
 echo.
 echo [DONE] Browser extension tests passed!
 pause
-goto MAIN_MENU
+goto TEST_MENU
 
 :TEST_RUST
 cls
@@ -205,7 +256,7 @@ if errorlevel 1 goto CMD_FAIL
 echo.
 echo [DONE] Rust tests passed!
 pause
-goto MAIN_MENU
+goto TEST_MENU
 
 :RUN_LINT
 cls
@@ -218,16 +269,109 @@ if errorlevel 1 goto CMD_FAIL
 echo.
 echo [DONE] Lint ^& Clippy clean!
 pause
-goto MAIN_MENU
+goto TEST_MENU
 
 :: ========================================================================
-:: BUILD & PACKAGE
+:: 3. BUILD & RELEASE MENU
 :: ========================================================================
+
+:BUILD_MENU
+cls
+set "CUR_VER=N/A"
+set "EXT_VER=N/A"
+for /f "delims=" %%V in ('node -p "require('./package.json').version" 2^>nul') do set "CUR_VER=%%V"
+for /f "delims=" %%E in ('node -p "require('./browser-extension/manifest.base.json').version" 2^>nul') do set "EXT_VER=%%E"
+echo ========================================================================
+echo             3. Build ^& Release (App v!CUR_VER! ^| Ext v!EXT_VER!)
+echo ========================================================================
+echo.
+echo     1. Bump App Version (patch / minor / major / custom)
+echo     2. Build Windows 64-bit NSIS Installer (package:windows)
+echo     3. Build Production App (npm run build)
+echo     4. Build Browser Extension Only (build:extension)
+echo     5. Build Native Host Sidecar Only (build:host)
+echo     6. Fetch / Force-Update Bundled Engines (yt-dlp)
+echo     7. Generate SHA256SUMS.txt for Latest Windows Installer
+echo     8. Build Web Frontend Only (clean TS cache + build:web)
+echo     9. Bump Browser Extension Version (manifest.base.json)
+echo.
+echo     0. Back to Main Menu
+echo ========================================================================
+set "B_CHOICE="
+set /p "B_CHOICE=Select an option [0-9]: "
+
+if "%B_CHOICE%"=="1" goto BUMP_VERSION
+if "%B_CHOICE%"=="2" goto BUILD_WIN
+if "%B_CHOICE%"=="3" goto BUILD_PROD
+if "%B_CHOICE%"=="4" goto BUILD_EXT
+if "%B_CHOICE%"=="5" goto BUILD_HOST
+if "%B_CHOICE%"=="6" goto FETCH_ENGINES
+if "%B_CHOICE%"=="7" goto GEN_SHA256
+if "%B_CHOICE%"=="8" goto BUILD_WEB
+if "%B_CHOICE%"=="9" goto BUMP_EXT_VERSION
+if "%B_CHOICE%"=="0" goto MAIN_MENU
+goto BUILD_MENU
+
+:BUILD_WEB
+cls
+echo ========================================================================
+echo   Build Web Frontend Only (clean TS cache + npm run build:web)
+echo ========================================================================
+echo.
+del /q *.tsbuildinfo 2>nul
+if exist "node_modules\.tmp" del /q "node_modules\.tmp\*.tsbuildinfo" 2>nul
+if exist "node_modules\.tmp" del /q "node_modules\.tmp\*.tsbuildinfo" 2>nul
+call npm run build:web
+if errorlevel 1 goto CMD_FAIL
+echo.
+echo [DONE] Web frontend built successfully!
+pause
+goto BUILD_MENU
+
+:BUMP_EXT_VERSION
+cls
+echo ========================================================================
+echo   Bump Browser Extension Version (browser-extension/manifest.base.json)
+echo ========================================================================
+echo.
+for /f "delims=" %%E in ('node -p "require('./browser-extension/manifest.base.json').version" 2^>nul') do echo   Current ext version : %%E
+echo.
+echo   Enter: patch  ^|  minor  ^|  major  ^|  or exact version (e.g. 2.2.0)
+echo.
+set "EXT_ARG="
+set /p "EXT_ARG=New extension version (leave empty to cancel): "
+if "%EXT_ARG%"=="" goto BUILD_MENU
+node scripts/bump-version.mjs --ext "%EXT_ARG%"
+if errorlevel 1 goto CMD_FAIL
+echo.
+echo [DONE] Extension version updated! Run option 4 to rebuild extension packages.
+pause
+goto BUILD_MENU
+
+:BUMP_VERSION
+cls
+echo ========================================================================
+echo   Bump App Version (Cargo.toml + package.json + tauri.conf.json)
+echo ========================================================================
+echo.
+for /f "delims=" %%V in ('node -p "require('./package.json').version" 2^>nul') do echo   Current version : %%V
+echo.
+echo   Enter: patch  ^|  minor  ^|  major  ^|  or exact version (e.g. 1.2.0)
+echo.
+set "BUMP_ARG="
+set /p "BUMP_ARG=New version (leave empty to cancel): "
+if "%BUMP_ARG%"=="" goto BUILD_MENU
+node scripts/bump-version.mjs "%BUMP_ARG%"
+if errorlevel 1 goto CMD_FAIL
+echo.
+echo [DONE] Version updated!
+pause
+goto BUILD_MENU
 
 :BUILD_WIN
 cls
 echo ========================================================================
-echo   Build Windows NSIS Installer (package:windows)
+echo   Build Windows 64-bit NSIS Installer (package:windows)
 echo ========================================================================
 echo   Steps: fetch:engines -^> prepare:tauri -^> tauri build --bundles nsis
 echo.
@@ -247,7 +391,7 @@ if exist "target\release\bundle\nsis" (
     if /i "!OPEN_DIR!"=="Y" start "" "%CD%\src-tauri\target\release\bundle\nsis"
 )
 pause
-goto MAIN_MENU
+goto BUILD_MENU
 
 :BUILD_PROD
 cls
@@ -260,7 +404,7 @@ if errorlevel 1 goto CMD_FAIL
 echo.
 echo [DONE] Production build finished!
 pause
-goto MAIN_MENU
+goto BUILD_MENU
 
 :BUILD_EXT
 cls
@@ -273,7 +417,7 @@ if errorlevel 1 goto CMD_FAIL
 echo.
 echo [DONE] Extension packages written to browser-extension\dist\
 pause
-goto MAIN_MENU
+goto BUILD_MENU
 
 :BUILD_HOST
 cls
@@ -286,7 +430,7 @@ if errorlevel 1 goto CMD_FAIL
 echo.
 echo [DONE] Native host sidecar built.
 pause
-goto MAIN_MENU
+goto BUILD_MENU
 
 :FETCH_ENGINES
 cls
@@ -294,22 +438,171 @@ echo ========================================================================
 echo   Fetch Bundled Engines (yt-dlp, etc.)
 echo ========================================================================
 echo.
-call npm run fetch:engines
+node scripts/fetch-engines.mjs --force
 if errorlevel 1 goto CMD_FAIL
 echo.
 echo [DONE] Engines fetched and verified.
 pause
-goto MAIN_MENU
+goto BUILD_MENU
+
+:GEN_SHA256
+cls
+echo ========================================================================
+echo   Generate SHA256SUMS.txt for GitHub Release
+echo ========================================================================
+echo.
+set "NSIS_DIR="
+if exist "target\release\bundle\nsis" set "NSIS_DIR=%CD%\target\release\bundle\nsis"
+if "%NSIS_DIR%"=="" if exist "src-tauri\target\release\bundle\nsis" set "NSIS_DIR=%CD%\src-tauri\target\release\bundle\nsis"
+if "%NSIS_DIR%"=="" (
+    echo [!] No NSIS installer folder found. Run Windows build first.
+    pause
+    goto BUILD_MENU
+)
+powershell -NoProfile -Command "Set-Location '%NSIS_DIR%'; $files = Get-ChildItem '*_x64-setup.exe'; if (-not $files) { exit 1 }; $lines = foreach ($f in $files) { $h = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower(); \"$h  $($f.Name)\" }; $lines | Set-Content -Encoding ascii 'SHA256SUMS.txt'; Get-Content 'SHA256SUMS.txt'"
+if errorlevel 1 goto CMD_FAIL
+echo.
+echo [DONE] Written to %NSIS_DIR%\SHA256SUMS.txt
+pause
+goto BUILD_MENU
 
 :: ========================================================================
-:: CLEAN MENU
+:: 4. MULTI-PLATFORM BUILDS MENU (WIN32 / LINUX / MACOS)
+:: ========================================================================
+
+:PLATFORMS_MENU
+cls
+echo ========================================================================
+echo              4. Multi-Platform Builds (Win32 / Linux / macOS)
+echo ========================================================================
+echo.
+echo   [ WINDOWS ]
+echo     1. Build Windows 32-bit Installer (i686-pc-windows-msvc / NSIS)
+echo     2. Build Windows 64-bit (NSIS + MSI)
+echo.
+echo   [ LINUX ]
+echo     3. Build Linux Packages via WSL (.deb + .AppImage)
+echo.
+echo   [ MACOS ^& ALL PLATFORMS (CI) ]
+echo     4. Build macOS / Linux / Windows via GitHub Actions (Tag ^& Push)
+echo.
+echo     0. Back to Main Menu
+echo ========================================================================
+set "P_CHOICE="
+set /p "P_CHOICE=Select an option [0-4]: "
+
+if "%P_CHOICE%"=="1" goto BUILD_WIN32
+if "%P_CHOICE%"=="2" goto BUILD_WIN64_ALL
+if "%P_CHOICE%"=="3" goto BUILD_LINUX_WSL
+if "%P_CHOICE%"=="4" goto BUILD_CI_RELEASE
+if "%P_CHOICE%"=="0" goto MAIN_MENU
+goto PLATFORMS_MENU
+
+:BUILD_WIN32
+cls
+echo ========================================================================
+echo   Build Windows 32-bit (i686-pc-windows-msvc)
+echo ========================================================================
+echo.
+echo [1/3] Ensuring Rust target i686-pc-windows-msvc is installed...
+rustup target add i686-pc-windows-msvc
+if errorlevel 1 goto CMD_FAIL
+echo.
+echo [2/3] Building extension packages ^& 32-bit native host...
+call npm run build:extension
+if errorlevel 1 goto CMD_FAIL
+cargo build --release --target i686-pc-windows-msvc -p pixidl-native-host
+if errorlevel 1 goto CMD_FAIL
+copy /Y "target\i686-pc-windows-msvc\release\pixidl-native-host.exe" "src-tauri\binaries\pixidl-native-host-i686-pc-windows-msvc.exe" >nul
+echo.
+echo [3/3] Building 32-bit Tauri NSIS installer...
+call npx tauri build --target i686-pc-windows-msvc --bundles nsis
+if errorlevel 1 goto CMD_FAIL
+echo.
+echo [DONE] Windows 32-bit installer built!
+if exist "target\i686-pc-windows-msvc\release\bundle\nsis" (
+    echo   Output: %CD%\target\i686-pc-windows-msvc\release\bundle\nsis
+    set "OPEN_DIR="
+    set /p "OPEN_DIR=Open output folder in Explorer? [Y/N]: "
+    if /i "!OPEN_DIR!"=="Y" start "" "%CD%\target\i686-pc-windows-msvc\release\bundle\nsis"
+)
+pause
+goto PLATFORMS_MENU
+
+:BUILD_WIN64_ALL
+cls
+echo ========================================================================
+echo   Build Windows 64-bit (NSIS + MSI)
+echo ========================================================================
+echo.
+call npm run fetch:engines
+if errorlevel 1 goto CMD_FAIL
+call npm run prepare:tauri
+if errorlevel 1 goto CMD_FAIL
+call npx tauri build --bundles nsis,msi
+if errorlevel 1 goto CMD_FAIL
+echo.
+echo [DONE] Windows 64-bit NSIS ^& MSI installers built!
+pause
+goto PLATFORMS_MENU
+
+:BUILD_LINUX_WSL
+cls
+echo ========================================================================
+echo   Build Linux Packages via WSL (.deb + .AppImage)
+echo ========================================================================
+echo.
+where wsl >nul 2>&1
+if errorlevel 1 (
+    echo [!] WSL is not installed on this Windows machine.
+    echo     Install WSL (wsl --install) or use option 4 (GitHub Actions CI).
+    pause
+    goto PLATFORMS_MENU
+)
+echo Running Tauri Linux build inside WSL (requires Node, Rust ^& WebKitGTK in WSL)...
+echo.
+wsl bash -lc "npm run build:extension && node scripts/build-native-host.mjs && npx tauri build --bundles deb,appimage"
+if errorlevel 1 goto CMD_FAIL
+echo.
+echo [DONE] Linux packages built under target/release/bundle/!
+pause
+goto PLATFORMS_MENU
+
+:BUILD_CI_RELEASE
+cls
+echo ========================================================================
+echo   Build macOS / Linux / Windows via GitHub Actions Release Tag
+echo ========================================================================
+echo   Note: macOS (.dmg/.app) requires Apple macOS runners and cannot be
+echo   compiled natively on Windows. Pushing tag vX.Y.Z triggers GitHub
+echo   Actions to build installers automatically.
+echo.
+set "APP_VER="
+for /f "delims=" %%V in ('node -p "require('./package.json').version" 2^>nul') do set "APP_VER=%%V"
+echo   Current version : !APP_VER!
+echo.
+set "TAG_CONF="
+set /p "TAG_CONF=Create and push tag v!APP_VER! to origin? [Y/N]: "
+if /i not "%TAG_CONF%"=="Y" goto PLATFORMS_MENU
+git tag -a "v!APP_VER!" -m "Release v!APP_VER!"
+if errorlevel 1 goto GIT_FAIL
+git push origin "v!APP_VER!"
+if errorlevel 1 goto GIT_FAIL
+echo.
+echo [DONE] Tag v!APP_VER! pushed! Check GitHub Actions for build outputs.
+pause
+goto PLATFORMS_MENU
+
+:: ========================================================================
+:: 5. CLEAN MENU
 :: ========================================================================
 
 :CLEAN_MENU
 cls
 echo ========================================================================
-echo                     Clean Old Builds ^& Caches
+echo                     5. Clean Old Builds ^& Caches
 echo ========================================================================
+echo.
 echo     1. Clean Frontend ^& Extension Builds (dist, .vite, coverage)
 echo     2. Clean Rust Build Artifacts (cargo clean + target folders)
 echo     3. Clean Bundled Sidecar ^& Downloaded Engines (binaries ^& resources\bin)
@@ -337,6 +630,7 @@ call :RMDIR_SAFE ".vite"
 call :RMDIR_SAFE "coverage"
 call :RMDIR_SAFE "browser-extension\dist"
 del /q *.tsbuildinfo 2>nul
+if exist "node_modules\.tmp" del /q "node_modules\.tmp\*.tsbuildinfo" 2>nul
 echo [DONE] Frontend ^& extension build folders cleaned.
 pause
 goto CLEAN_MENU
@@ -355,12 +649,8 @@ goto CLEAN_MENU
 :CLEAN_BIN
 echo.
 echo Cleaning bundled binaries (keeping .gitkeep ^& README.md)...
-for %%F in ("src-tauri\binaries\*") do (
-    if /i not "%%~nxF"==".gitkeep" del /f /q "%%F" 2>nul
-)
-for %%F in ("src-tauri\resources\bin\*") do (
-    if /i not "%%~nxF"=="README.md" del /f /q "%%F" 2>nul
-)
+for %%F in ("src-tauri\binaries\*") do if /i not "%%~nxF"==".gitkeep" del /f /q "%%F" 2>nul
+for %%F in ("src-tauri\resources\bin\*") do if /i not "%%~nxF"=="README.md" del /f /q "%%F" 2>nul
 echo [DONE] Bundled binaries cleaned.
 pause
 goto CLEAN_MENU
@@ -375,6 +665,7 @@ call :RMDIR_SAFE ".vite"
 call :RMDIR_SAFE "coverage"
 call :RMDIR_SAFE "browser-extension\dist"
 del /q *.tsbuildinfo 2>nul
+if exist "node_modules\.tmp" del /q "node_modules\.tmp\*.tsbuildinfo" 2>nul
 where cargo >nul 2>&1 && cargo clean
 call :RMDIR_SAFE "target"
 call :RMDIR_SAFE "src-tauri\target"
@@ -396,6 +687,7 @@ call :RMDIR_SAFE "coverage"
 call :RMDIR_SAFE "browser-extension\dist"
 call :RMDIR_SAFE "node_modules"
 del /q *.tsbuildinfo 2>nul
+if exist "node_modules\.tmp" del /q "node_modules\.tmp\*.tsbuildinfo" 2>nul
 where cargo >nul 2>&1 && cargo clean
 call :RMDIR_SAFE "target"
 call :RMDIR_SAFE "src-tauri\target"
@@ -414,7 +706,7 @@ if exist "%~1" (
 goto :eof
 
 :: ========================================================================
-:: GIT MENU
+:: 6. GIT MENU
 :: ========================================================================
 
 :GIT_MENU
@@ -425,7 +717,7 @@ for /f "delims=" %%B in ('git rev-parse --abbrev-ref HEAD 2^>nul') do set "CUR_B
 for /f "delims=" %%R in ('git remote get-url origin 2^>nul') do set "CUR_REMOTE=%%R"
 
 echo ========================================================================
-echo                          Git Operations Menu
+echo                         6. Git Operations Menu
 echo ========================================================================
 echo   Branch : !CUR_BRANCH!
 echo   Remote : !CUR_REMOTE!
@@ -671,7 +963,6 @@ if "!REPO_URL!"=="" (
     pause
     goto GIT_MENU
 )
-:: Convert SSH URL (git@github.com:user/repo.git) to HTTPS for browser
 if "!REPO_URL:~0,4!"=="git@" (
     set "REPO_URL=!REPO_URL:git@=https://!"
     set "REPO_URL=!REPO_URL::=/!"

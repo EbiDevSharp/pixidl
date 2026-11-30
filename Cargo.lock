@@ -3961,7 +3961,7 @@ dependencies = [
 
 [[package]]
 name = "pixidl"
-version = "1.1.0"
+version = "2.2.0"
 dependencies = [
  "base64 0.22.1",
  "parking_lot",
@@ -3985,7 +3985,7 @@ dependencies = [
 
 [[package]]
 name = "pixidl-core"
-version = "1.1.0"
+version = "2.2.0"
 dependencies = [
  "anyhow",
  "axum 0.7.9",
@@ -4022,7 +4022,7 @@ dependencies = [
 
 [[package]]
 name = "pixidl-native-host"
-version = "1.1.0"
+version = "2.2.0"
 dependencies = [
  "axum 0.7.9",
  "pixidl-core",

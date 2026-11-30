@@ -198,11 +198,35 @@ fn handle_args(app: &AppHandle, args: &[String]) {
     });
 }
 
+/// Captures and persists the main window's maximized state, size, and position.
+pub fn capture_window_state(w: &tauri::WebviewWindow, state: &AppState) {
+    if w.is_minimized().unwrap_or(false) {
+        return;
+    }
+    let maximized = w.is_maximized().unwrap_or(false);
+    if maximized {
+        state.mgr.save_window_state(None, None, None, None, true);
+        return;
+    }
+    let size = w.inner_size().ok().filter(|s| s.width >= 400 && s.height >= 300);
+    let pos = w.outer_position().ok();
+    state.mgr.save_window_state(
+        size.map(|s| s.width),
+        size.map(|s| s.height),
+        pos.map(|p| p.x),
+        pos.map(|p| p.y),
+        false,
+    );
+}
+
 /// Graceful exit: pause transfers (they resume next launch), stop the bridge.
 pub fn quit(app: AppHandle) {
     let state = app.state::<AppState>();
     if state.quitting.swap(true, Ordering::SeqCst) {
         return;
+    }
+    if let Some(w) = app.get_webview_window("main") {
+        capture_window_state(&w, &state);
     }
     tauri::async_runtime::spawn(async move {
         let state = app.state::<AppState>();
@@ -268,7 +292,7 @@ pub fn run() {
             updates::spawn_background_checks(handle.clone());
 
             if let Some(w) = app.get_webview_window("main") {
-                fit_to_screen(&w);
+                restore_window_state(&w, &settings);
                 if !(background || (settings.start_minimized && settings.first_run_completed)) {
                     let _ = w.show();
                     let _ = w.set_focus();
@@ -278,20 +302,33 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event {
-                let app = window.app_handle();
-                let state = app.state::<AppState>();
-                if state.quitting.load(Ordering::SeqCst) {
-                    return;
+            let app = window.app_handle();
+            match event {
+                WindowEvent::Resized(_) | WindowEvent::Moved(_) => {
+                    if let (Some(state), Some(w)) = (app.try_state::<AppState>(), app.get_webview_window("main")) {
+                        if w.is_visible().unwrap_or(false) {
+                            capture_window_state(&w, &state);
+                        }
+                    }
                 }
-                let s = state.mgr.settings();
-                if s.close_behavior == CloseBehavior::MinimizeToTray && s.minimize_to_tray {
-                    api.prevent_close();
-                    let _ = window.hide();
-                } else {
-                    api.prevent_close();
-                    quit(app.clone());
+                WindowEvent::CloseRequested { api, .. } => {
+                    let state = app.state::<AppState>();
+                    if let Some(w) = app.get_webview_window("main") {
+                        capture_window_state(&w, &state);
+                    }
+                    if state.quitting.load(Ordering::SeqCst) {
+                        return;
+                    }
+                    let s = state.mgr.settings();
+                    if s.close_behavior == CloseBehavior::MinimizeToTray && s.minimize_to_tray {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    } else {
+                        api.prevent_close();
+                        quit(app.clone());
+                    }
                 }
+                _ => {}
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -359,6 +396,10 @@ pub fn run() {
             commands::install_ffmpeg,
             commands::set_native_labels,
             commands::probe_links,
+            commands::export_links_file,
+            commands::import_links_file,
+            commands::export_settings_backup,
+            commands::import_settings_backup,
             // app updates
             commands::get_update_status,
             commands::check_for_updates,
@@ -385,21 +426,56 @@ pub fn run() {
 /// The configured window size (1200×780) is taller than many laptop screens
 /// once Windows display scaling applies; shrink it to the monitor's work area so
 /// the sidebar footer and status bar are never off-screen.
-fn fit_to_screen(w: &tauri::WebviewWindow) {
-    // The configured size (tauri.conf.json); outer_size() is not reliable
-    // before the window has been shown on every platform.
-    const WIDTH: f64 = 1200.0;
-    const HEIGHT: f64 = 780.0;
-    let Ok(Some(monitor)) = w.current_monitor().or_else(|_| w.primary_monitor()) else { return };
-    let scale = monitor.scale_factor();
-    let area = monitor.work_area();
-    let want_w = (WIDTH * scale) as u32;
-    let want_h = (HEIGHT * scale) as u32;
-    let max_w = (area.size.width as f64 * 0.95) as u32;
-    let max_h = (area.size.height as f64 * 0.92) as u32;
-    if want_w <= max_w && want_h <= max_h {
+/// Applies the user's UI scale (75–125%) to WebView zoom, minimum window size,
+/// and outer window dimensions (clamped to the monitor's work area).
+/// Applies the user's UI scale (50–150%) to WebView zoom and minimum window
+/// size without overwriting the user's current window dimensions or maximized state.
+pub fn apply_ui_scale(w: &tauri::WebviewWindow, ui_scale: u32) {
+    const MIN_W: f64 = 640.0;
+    const MIN_H: f64 = 460.0;
+    let factor = f64::from(ui_scale.clamp(50, 150)) / 100.0;
+    let _ = w.set_zoom(factor);
+    let _ = w.set_min_size(Some(tauri::LogicalSize::new((MIN_W * factor).round(), (MIN_H * factor).round())));
+}
+
+/// Restores UI scale, last saved window size/position, and maximized state on startup.
+pub fn restore_window_state(w: &tauri::WebviewWindow, settings: &pixidl_core::settings::Settings) {
+    const BASE_W: f64 = 1200.0;
+    const BASE_H: f64 = 780.0;
+    apply_ui_scale(w, settings.ui_scale);
+    if settings.window_maximized {
+        let _ = w.maximize();
         return;
     }
+    if let (Some(sw), Some(sh)) = (settings.window_width, settings.window_height) {
+        if sw >= 400 && sh >= 300 {
+            let _ = w.set_size(tauri::PhysicalSize::new(sw, sh));
+            if let (Some(sx), Some(sy)) = (settings.window_x, settings.window_y) {
+                if let Ok(Some(monitor)) = w.current_monitor().or_else(|_| w.primary_monitor()) {
+                    let area = monitor.work_area();
+                    let max_x = area.position.x + area.size.width as i32 - 120;
+                    let max_y = area.position.y + area.size.height as i32 - 80;
+                    let cx = sx.clamp(area.position.x - 40, max_x.max(area.position.x));
+                    let cy = sy.clamp(area.position.y, max_y.max(area.position.y));
+                    let _ = w.set_position(tauri::PhysicalPosition::new(cx, cy));
+                } else {
+                    let _ = w.set_position(tauri::PhysicalPosition::new(sx, sy));
+                }
+            }
+            return;
+        }
+    }
+    let factor = f64::from(settings.ui_scale.clamp(50, 150)) / 100.0;
+    let Ok(Some(monitor)) = w.current_monitor().or_else(|_| w.primary_monitor()) else {
+        let _ = w.set_size(tauri::LogicalSize::new((BASE_W * factor).round(), (BASE_H * factor).round()));
+        return;
+    };
+    let dpi = monitor.scale_factor();
+    let area = monitor.work_area();
+    let want_w = (BASE_W * factor * dpi) as u32;
+    let want_h = (BASE_H * factor * dpi) as u32;
+    let max_w = (area.size.width as f64 * 0.95) as u32;
+    let max_h = (area.size.height as f64 * 0.92) as u32;
     let (width, height) = (want_w.min(max_w), want_h.min(max_h));
     let _ = w.set_size(tauri::PhysicalSize::new(width, height));
     let x = area.position.x + (area.size.width.saturating_sub(width) / 2) as i32;

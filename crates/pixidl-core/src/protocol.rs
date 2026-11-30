@@ -256,6 +256,17 @@ pub async fn handle(mgr: &DownloadManager, raw: &[u8]) -> Value {
                 "integration_enabled": s.browser_integration,
                 "accent_color": s.accent_color,
                 "language": s.language,
+                "capture_rules": {
+                    "prevent_keys_enabled": s.prevent_download_keys_enabled,
+                    "prevent_keys": s.prevent_download_keys,
+                    "force_keys_enabled": s.force_download_keys_enabled,
+                    "force_keys": s.force_download_keys,
+                    "force_ignore_web_assets": s.force_ignore_web_assets,
+                    "include_extensions": s.capture_include_extensions,
+                    "exclude_extensions": s.capture_exclude_extensions,
+                    "force_sites": s.capture_force_sites,
+                    "exclude_sites": s.capture_exclude_sites,
+                },
             }))
         }
         Request::ProbeLinks(items) => {

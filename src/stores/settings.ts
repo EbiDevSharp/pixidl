@@ -1,7 +1,8 @@
 // Settings state. Every change is saved immediately and applied by the backend.
 import { create } from "zustand";
 import { api } from "../services/api";
-import type { Category, Settings } from "../types";
+import { useUi } from "./ui";
+import type { Category, CommandError, Settings } from "../types";
 
 interface SettingsState {
   settings: Settings | null;
@@ -31,9 +32,12 @@ export const useSettings = create<SettingsState>((set, get) => ({
       const problems = await api.updateSettings(next);
       // Re-read: the backend may have corrected invalid values.
       const saved = await api.getSettings();
-      set({ settings: saved, problems, saving: false });
+      set({ settings: { ...next, ...saved }, problems, saving: false });
     } catch (e) {
-      set({ settings: current, saving: false, problems: [(e as { message?: string }).message ?? "Could not save settings"] });
+      const err = e as CommandError;
+      const msg = err?.message ?? "Could not save settings";
+      set({ settings: current, saving: false, problems: [msg] });
+      useUi.getState().toastError("Settings", err);
     }
   },
   loadCategories: async () => set({ categories: await api.getCategories() }),

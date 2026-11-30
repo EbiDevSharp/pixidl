@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AlertCircle, CheckCircle2, ClipboardPaste, FileUp, Film, Folder, Loader2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, ClipboardPaste, FileText, FileUp, Film, Folder, Loader2 } from "lucide-react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { Modal } from "./Modal";
+import { DateTimePicker } from "./DateTimePicker";
 import { api } from "../services/api";
 import { useUi } from "../stores/ui";
 import { useSettings } from "../stores/settings";
@@ -348,6 +349,34 @@ export function AddDownloadDialog() {
             <button type="button" className="icon-btn" onClick={pasteFromClipboard} aria-label={t("actions.paste")} title={t("actions.paste")}>
               <ClipboardPaste />
             </button>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={async () => {
+                const picked = await openDialog({
+                  multiple: false,
+                  filters: [{ name: "Links (.txt / Aparat .html)", extensions: ["txt", "html", "htm"] }],
+                }).catch(() => null);
+                if (typeof picked !== "string" || !picked) return;
+                try {
+                  const text = await api.importLinksFile(picked);
+                  const found = extractUrls(text);
+                  if (found.length === 0) {
+                    toast({ tone: "info", title: t("add.noLinksInFile") });
+                    return;
+                  }
+                  setTorrentFile(null);
+                  setUrl(found.join("\n"));
+                  toast({ tone: "success", title: t("add.importedLinks", { count: found.length }) });
+                } catch (e) {
+                  toastError(t("toast.error"), e as CommandError);
+                }
+              }}
+              aria-label={t("add.importTxt")}
+              title={t("add.importTxt")}
+            >
+              <FileText />
+            </button>
             <button type="button" className="icon-btn" onClick={openTorrentFile} aria-label={t("add.openTorrent")} title={t("add.openTorrent")}>
               <FileUp />
             </button>
@@ -674,7 +703,7 @@ export function AddDownloadDialog() {
               </label>
             ))}
             {startMode === "scheduled" && (
-              <input type="datetime-local" className="input" style={{ width: 220 }} value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} aria-label={t("details.scheduleAt")} />
+              <DateTimePicker style={{ width: 230 }} value={scheduledAt} onChange={setScheduledAt} ariaLabel={t("details.scheduleAt")} />
             )}
           </div>
         </div>

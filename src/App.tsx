@@ -33,6 +33,7 @@ export default function App() {
   const settings = useSettings((s) => s.settings);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [firstRunDone, setFirstRunDone] = useState(false);
+  const [narrow, setNarrow] = useState(() => (typeof window !== "undefined" ? window.innerWidth < 980 : false));
   useBackend();
   useTheme(settings);
 
@@ -46,6 +47,12 @@ export default function App() {
   useEffect(() => {
     if (settings) applyLanguage(settings.language);
   }, [settings?.language]);
+
+  useEffect(() => {
+    const onResize = () => setNarrow(window.innerWidth < 980);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   // The tray menu and desktop notifications are drawn by the OS: send them translated.
   const lang = i18n.language;
@@ -64,6 +71,15 @@ export default function App() {
         .onDragDropEvent(async (e) => {
           if (e.payload.type !== "drop") return;
           for (const path of e.payload.paths) {
+            if (path.toLowerCase().endsWith(".txt") || path.toLowerCase().endsWith(".html") || path.toLowerCase().endsWith(".htm")) {
+              try {
+                const text = await api.importLinksFile(path);
+                if (text.trim()) useUi.getState().openAdd(text.trim());
+              } catch (err) {
+                useUi.getState().toastError(t("toast.error"), err as CommandError);
+              }
+              continue;
+            }
             if (!path.toLowerCase().endsWith(".torrent")) continue;
             try {
               const preview = await api.readTorrentFile(path);
@@ -114,10 +130,28 @@ export default function App() {
         e.preventDefault();
         useUi.getState().setView("downloads");
         (document.querySelector<HTMLButtonElement>('button[aria-label="' + t("list.search") + '"]') ?? document.querySelector<HTMLInputElement>(".search input"))?.click();
+      } else if (mod && (e.key === "=" || e.key === "+" || e.key === "-" || e.key === "0")) {
+        const cur = useSettings.getState().settings?.uiScale ?? 100;
+        const next = e.key === "0" ? 100 : e.key === "-" ? Math.max(50, cur - 5) : Math.min(150, cur + 5);
+        if (next !== cur) {
+          e.preventDefault();
+          void useSettings.getState().update({ uiScale: next });
+        }
       }
     };
+    const onWheel = (e: WheelEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      const cur = useSettings.getState().settings?.uiScale ?? 100;
+      const next = e.deltaY < 0 ? Math.min(150, cur + 5) : Math.max(50, cur - 5);
+      if (next !== cur) void useSettings.getState().update({ uiScale: next });
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("wheel", onWheel);
+    };
   }, [t]);
 
   if (loadError) {
@@ -133,9 +167,12 @@ export default function App() {
   if (!settings) return null;
   if (!settings.firstRunCompleted && !firstRunDone) return <FirstRun onDone={() => setFirstRunDone(true)} />;
 
+  const rawNav = settings.navMode ?? "full";
+  const effectiveNav = settings.navAutoCollapse && narrow && (rawNav === "full" || rawNav === "compact") ? "rail" : rawNav;
+
   return (
-    <div className="app">
-      <Sidebar />
+    <div className="app" data-nav={effectiveNav}>
+      <Sidebar navMode={effectiveNav} />
       <main className="main">
         <TitleBar />
         <PowerBanner />

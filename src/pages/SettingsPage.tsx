@@ -1,19 +1,27 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { CheckCircle2, Folder, Plus, RefreshCw, Trash2, XCircle } from "lucide-react";
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { CheckCircle2, Download, Folder, Plus, RefreshCw, Trash2, Upload, XCircle } from "lucide-react";
+import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { useSettings } from "../stores/settings";
+import { useQueues } from "../stores/queues";
 import { useUi } from "../stores/ui";
 import { useToolSetup } from "../stores/toolSetup";
 import { api } from "../services/api";
 import { Switch } from "../components/Switch";
+import { Modal } from "../components/Modal";
 import { applyLanguage, AVAILABLE_LANGUAGES as LANGUAGES } from "../i18n";
 import { limitToMBps, parseLimitMBps } from "../lib/format";
 import type { BrowserIntegrationStatus, Category, CommandError, EngineStatus, Settings } from "../types";
 
-type SectionKey = "general" | "downloads" | "connection" | "scheduler" | "appearance" | "notifications" | "browser" | "engines" | "categories";
-const SECTIONS: SectionKey[] = ["general", "downloads", "connection", "scheduler", "appearance", "notifications", "browser", "engines", "categories"];
-const ACCENTS = ["#2563EB", "#4F46E5", "#7C3AED", "#0891B2", "#0D9488", "#DB2777", "#EA580C"];
+type SectionKey = "general" | "downloads" | "connection" | "proxy" | "scheduler" | "appearance" | "notifications" | "browser" | "engines" | "categories" | "backup";
+const SECTIONS: SectionKey[] = ["general", "downloads", "connection", "proxy", "scheduler", "appearance", "notifications", "browser", "engines", "categories", "backup"];
+const DEFAULT_INCLUDE_EXTS = ["3gp", "7z", "aac", "avi", "bin", "bz2", "exe", "gz", "img", "iso", "m4a", "m4v", "mkv", "mov", "mp3", "mp4", "mpeg", "mpg", "msi", "ogg", "pdf", "rar", "tar", "wav", "wma", "wmv", "zip", "epub", "tgz"];
+const DEFAULT_EXCLUDE_SITES = ["*.update.microsoft.com", "*download.windowsupdate.com"];
+const PREVENT_KEY_OPTIONS = ["Alt", "Shift", "Ctrl", "Del"] as const;
+const FORCE_KEY_OPTIONS = ["Alt", "Shift", "Ctrl", "Ins"] as const;
+const UI_SCALES = [50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 125, 130, 140, 150] as const;
+const ACCENTS = ["#2563EB", "#4F46E5", "#7C3AED", "#0891B2", "#0D9488", "#16A34A", "#DB2777", "#E11D48", "#EA580C", "#D97706"];
+const COLOR_SCHEMES: Settings["colorScheme"][] = ["default", "ocean", "emerald", "sunset", "rose", "midnight", "nord"];
 
 function Row({ title, desc, children, stack }: { title: string; desc?: string; children: ReactNode; stack?: boolean }) {
   return (
@@ -51,35 +59,15 @@ function StatusIcon({ ok }: { ok: boolean }) {
   return ok ? <CheckCircle2 className="success-text" style={{ width: 16 }} aria-hidden="true" /> : <XCircle className="danger-text" style={{ width: 16 }} aria-hidden="true" />;
 }
 
-const PROXY_RE = /^(https?|socks5h?):\/\/\S+/i;
-
 export function SettingsPage() {
   const { t } = useTranslation();
   const { settings, update, problems, categories, loadCategories } = useSettings();
   const [section, setSection] = useState<SectionKey>("general");
-  const [proxyModeDraft, setProxyModeDraft] = useState<Settings["proxyMode"]>(settings?.proxyMode ?? "system");
-  const [proxyUrlDraft, setProxyUrlDraft] = useState(settings?.proxyUrl ?? "");
-  const [proxyError, setProxyError] = useState(false);
-
-  useEffect(() => {
-    if (!settings) return;
-    setProxyModeDraft(settings.proxyMode);
-    setProxyUrlDraft(settings.proxyUrl);
-    setProxyError(false);
-  }, [settings?.proxyMode, settings?.proxyUrl]);
+  const [keysModalOpen, setKeysModalOpen] = useState(false);
+  const [rulesModalOpen, setRulesModalOpen] = useState(false);
 
   if (!settings) return null;
   const set = (patch: Partial<Settings>) => void update(patch);
-
-  const commitManualProxy = (rawUrl: string) => {
-    const trimmed = rawUrl.trim();
-    if (!PROXY_RE.test(trimmed)) {
-      setProxyError(true);
-      return;
-    }
-    setProxyError(false);
-    set({ proxyMode: "manual", proxyUrl: trimmed });
-  };
   const int = (s: string, fallback: number) => {
     const n = Number.parseInt(s, 10);
     return Number.isFinite(n) ? n : fallback;
@@ -121,6 +109,19 @@ export function SettingsPage() {
                     }}
                   >
                     {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
+                  </select>
+                </Row>
+                <Row title={t("settings.calendar")} desc={t("settings.calendarDesc")}>
+                  <select
+                    className="select"
+                    style={{ width: 220 }}
+                    aria-label={t("settings.calendar")}
+                    value={settings.calendarSystem ?? "auto"}
+                    onChange={(e) => set({ calendarSystem: e.target.value as Settings["calendarSystem"] })}
+                  >
+                    <option value="auto">{t("settings.calendarAuto")}</option>
+                    <option value="jalali">{t("settings.calendarJalali")}</option>
+                    <option value="gregorian">{t("settings.calendarGregorian")}</option>
                   </select>
                 </Row>
                 <Row title={t("settings.launchAtStartup")}>
@@ -206,6 +207,28 @@ export function SettingsPage() {
                 <Row title={t("settings.categorySubfolders")}>
                   <Switch label={t("settings.categorySubfolders")} checked={settings.categorySubfolders} onChange={(v) => set({ categorySubfolders: v })} />
                 </Row>
+                <Row
+                  title={t("settings.specialKeys")}
+                  desc={t("settings.specialKeysSummary", {
+                    prevent: settings.preventDownloadKeysEnabled && settings.preventDownloadKeys.length ? settings.preventDownloadKeys.join("+") : t("details.no"),
+                    force: settings.forceDownloadKeysEnabled && settings.forceDownloadKeys.length ? settings.forceDownloadKeys.join("+") : t("details.no"),
+                  })}
+                >
+                  <button type="button" className="btn sm" onClick={() => setKeysModalOpen(true)}>
+                    {t("settings.configure")}
+                  </button>
+                </Row>
+                <Row
+                  title={t("settings.captureRules")}
+                  desc={t("settings.captureRulesSummary", {
+                    exts: settings.captureIncludeExtensions.length + settings.captureExcludeExtensions.length,
+                    sites: settings.captureForceSites.length + settings.captureExcludeSites.length,
+                  })}
+                >
+                  <button type="button" className="btn sm" onClick={() => setRulesModalOpen(true)}>
+                    {t("settings.configure")}
+                  </button>
+                </Row>
               </>
             )}
 
@@ -217,55 +240,11 @@ export function SettingsPage() {
                 <Row title={t("settings.uploadLimit")}>
                   <CommitInput inputMode="decimal" width={140} label={t("settings.uploadLimit")} placeholder={t("settings.unlimited")} value={limitToMBps(settings.globalUploadLimitBps)} onCommit={(v) => set({ globalUploadLimitBps: parseLimitMBps(v) })} />
                 </Row>
-                <Row title={t("settings.proxy")} desc={t("settings.proxyHint")}>
-                  <select
-                    className="select"
-                    style={{ width: 180 }}
-                    aria-label={t("settings.proxy")}
-                    value={proxyModeDraft}
-                    onChange={(e) => {
-                      const next = e.target.value as Settings["proxyMode"];
-                      setProxyModeDraft(next);
-                      setProxyError(false);
-                      if (next === "manual") {
-                        if (PROXY_RE.test(proxyUrlDraft.trim())) {
-                          set({ proxyMode: "manual", proxyUrl: proxyUrlDraft.trim() });
-                        }
-                      } else {
-                        set({ proxyMode: next });
-                      }
-                    }}
-                  >
-                    <option value="none">{t("settings.proxyNone")}</option>
-                    <option value="system">{t("settings.proxySystem")}</option>
-                    <option value="manual">{t("settings.proxyManual")}</option>
-                  </select>
+                <Row title={t("settings.proxy")} desc={t("settings.proxyMovedHint")}>
+                  <button type="button" className="btn sm" onClick={() => setSection("proxy")}>
+                    {t("settings.proxy")}
+                  </button>
                 </Row>
-                {proxyModeDraft === "manual" && (
-                  <Row title={t("settings.proxyUrl")} desc={proxyError ? t("settings.proxyInvalid") : undefined}>
-                    <div className="row" style={{ gap: 8 }}>
-                      <input
-                        className={`input ${proxyError ? "invalid" : ""}`}
-                        style={{ width: 260 }}
-                        dir="ltr"
-                        aria-label={t("settings.proxyUrl")}
-                        placeholder="socks5://127.0.0.1:1080"
-                        value={proxyUrlDraft}
-                        onChange={(e) => {
-                          setProxyUrlDraft(e.target.value);
-                          if (proxyError) setProxyError(false);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") commitManualProxy(proxyUrlDraft);
-                        }}
-                        spellCheck={false}
-                      />
-                      <button type="button" className="btn sm primary" onClick={() => commitManualProxy(proxyUrlDraft)}>
-                        {t("actions.save")}
-                      </button>
-                    </div>
-                  </Row>
-                )}
                 <Row title={t("settings.timeout")}>
                   <CommitInput type="number" width={100} label={t("settings.timeout")} value={String(settings.connectTimeoutSecs)} onCommit={(v) => set({ connectTimeoutSecs: int(v, 20) })} />
                 </Row>
@@ -280,6 +259,8 @@ export function SettingsPage() {
                 </Row>
               </>
             )}
+
+            {section === "proxy" && <ProxySection settings={settings} set={set} />}
 
             {section === "scheduler" && (
               <>
@@ -328,20 +309,83 @@ export function SettingsPage() {
                     <option value="dark">{t("settings.themeDark")}</option>
                   </select>
                 </Row>
+                <Row title={t("settings.colorScheme")} desc={t("settings.colorSchemeDesc")}>
+                  <select
+                    className="select"
+                    style={{ width: 200 }}
+                    aria-label={t("settings.colorScheme")}
+                    value={settings.colorScheme ?? "default"}
+                    onChange={(e) => set({ colorScheme: e.target.value as Settings["colorScheme"] })}
+                  >
+                    {COLOR_SCHEMES.map((cs) => (
+                      <option key={cs} value={cs}>
+                        {t(`settings.scheme_${cs}`)}
+                      </option>
+                    ))}
+                  </select>
+                </Row>
                 <Row title={t("settings.accent")}>
                   <div className="swatches" role="group" aria-label={t("settings.accent")}>
                     {ACCENTS.map((c) => (
                       <button key={c} className="swatch" style={{ background: c }} aria-label={c} aria-pressed={settings.accentColor.toUpperCase() === c} onClick={() => set({ accentColor: c })} />
                     ))}
+                    <input
+                      type="color"
+                      className="swatch-picker"
+                      aria-label={t("settings.customAccent")}
+                      title={t("settings.customAccent")}
+                      value={/^#[0-9a-fA-F]{6}$/.test(settings.accentColor) ? settings.accentColor : "#2563EB"}
+                      onChange={(e) => set({ accentColor: e.target.value.toUpperCase() })}
+                    />
                   </div>
                 </Row>
+                <Row title={t("settings.navMode")} desc={t("settings.navModeDesc")}>
+                  <select
+                    className="select"
+                    style={{ width: 220 }}
+                    aria-label={t("settings.navMode")}
+                    value={settings.navMode ?? "full"}
+                    onChange={(e) => set({ navMode: e.target.value as Settings["navMode"] })}
+                  >
+                    <option value="full">{t("settings.navFull")}</option>
+                    <option value="compact">{t("settings.navCompact")}</option>
+                    <option value="rail">{t("settings.navRail")}</option>
+                    <option value="top">{t("settings.navTop")}</option>
+                  </select>
+                </Row>
+                <Row title={t("settings.navAutoCollapse")} desc={t("settings.navAutoCollapseDesc")}>
+                  <Switch
+                    label={t("settings.navAutoCollapse")}
+                    checked={settings.navAutoCollapse ?? true}
+                    onChange={(v) => set({ navAutoCollapse: v })}
+                  />
+                </Row>
                 <Row title={t("settings.speedUnit")} desc={t("settings.speedUnitDesc")}>
-                  <select className="select" style={{ width: 220 }} aria-label={t("settings.speedUnit")} value={settings.speedUnit} onChange={(e) => set({ speedUnit: e.target.value as Settings["speedUnit"] })}>
+                  <select className="select" style={{ width: 240 }} aria-label={t("settings.speedUnit")} value={settings.speedUnit} onChange={(e) => set({ speedUnit: e.target.value as Settings["speedUnit"] })}>
                     <option value="bytes_binary">{t("settings.speedUnitBytesBinary")}</option>
                     <option value="bytes_decimal">{t("settings.speedUnitBytesDecimal")}</option>
                     <option value="bytes_iec">{t("settings.speedUnitBytesIec")}</option>
                     <option value="bits_decimal">{t("settings.speedUnitBitsDecimal")}</option>
                     <option value="bits_binary">{t("settings.speedUnitBitsBinary")}</option>
+                    <option value="kb_fixed">{t("settings.speedUnitKbFixed")}</option>
+                    <option value="mb_fixed">{t("settings.speedUnitMbFixed")}</option>
+                    <option value="kbit_fixed">{t("settings.speedUnitKbitFixed")}</option>
+                    <option value="mbit_fixed">{t("settings.speedUnitMbitFixed")}</option>
+                  </select>
+                </Row>
+                <Row title={t("settings.uiScale")} desc={t("settings.uiScaleDesc")}>
+                  <select
+                    className="select"
+                    style={{ width: 160 }}
+                    aria-label={t("settings.uiScale")}
+                    value={String(settings.uiScale ?? 100)}
+                    onChange={(e) => set({ uiScale: Number(e.target.value) })}
+                  >
+                    {UI_SCALES.map((sc) => (
+                      <option key={sc} value={String(sc)}>
+                        {sc === 100 ? `${sc}% (${t("settings.uiScaleDefault")})` : `${sc}%`}
+                      </option>
+                    ))}
                   </select>
                 </Row>
               </>
@@ -378,10 +422,349 @@ export function SettingsPage() {
             {section === "browser" && <BrowserSection settings={settings} set={set} />}
             {section === "engines" && <EnginesSection settings={settings} set={set} />}
             {section === "categories" && <CategoriesSection categories={categories} reload={loadCategories} />}
+            {section === "backup" && <BackupSection />}
           </div>
         </div>
       </div>
+      {keysModalOpen && <SpecialKeysModal settings={settings} set={set} onClose={() => setKeysModalOpen(false)} />}
+      {rulesModalOpen && <CaptureRulesModal settings={settings} set={set} onClose={() => setRulesModalOpen(false)} />}
     </section>
+  );
+}
+
+function ProxySection({ settings, set }: { settings: Settings; set: (p: Partial<Settings>) => void }) {
+  const { t } = useTranslation();
+  const toast = useUi((s) => s.toast);
+  const [mode, setMode] = useState<Settings["proxyMode"]>(settings.proxyMode);
+  const [host, setHost] = useState(settings.proxyHost);
+  const [port, setPort] = useState(String(settings.proxyPort || 8080));
+  const [proxyUser, setProxyUser] = useState(settings.proxyUsername ?? "");
+  const [proxyPass, setProxyPass] = useState(settings.proxyPassword ?? "");
+  const [useHttp, setUseHttp] = useState(settings.proxyUseHttp);
+  const [useHttps, setUseHttps] = useState(settings.proxyUseHttps);
+  const [socksEnabled, setSocksEnabled] = useState(settings.socksEnabled);
+  const [socksVersion, setSocksVersion] = useState<Settings["socksVersion"]>(settings.socksVersion);
+  const [socksHost, setSocksHost] = useState(settings.socksHost);
+  const [socksPort, setSocksPort] = useState(String(settings.socksPort || 1080));
+  const [socksUser, setSocksUser] = useState(settings.socksUsername ?? "");
+  const [socksPass, setSocksPass] = useState(settings.socksPassword ?? "");
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    setMode(settings.proxyMode);
+    setHost(settings.proxyHost);
+    setPort(String(settings.proxyPort || 8080));
+    setProxyUser(settings.proxyUsername ?? "");
+    setProxyPass(settings.proxyPassword ?? "");
+    setUseHttp(settings.proxyUseHttp);
+    setUseHttps(settings.proxyUseHttps);
+    setSocksEnabled(settings.socksEnabled);
+    setSocksVersion(settings.socksVersion);
+    setSocksHost(settings.socksHost);
+    setSocksPort(String(settings.socksPort || 1080));
+    setSocksUser(settings.socksUsername ?? "");
+    setSocksPass(settings.socksPassword ?? "");
+  }, [settings]);
+
+  const parsePort = (v: string, fallback: number) => {
+    const n = Number.parseInt(v, 10);
+    return Number.isFinite(n) && n >= 1 && n <= 65535 ? n : fallback;
+  };
+
+  const selectMode = (next: Settings["proxyMode"]) => {
+    setMode(next);
+    setErr(null);
+    if (next !== "manual") {
+      set({ proxyMode: next });
+    }
+  };
+
+  const saveManual = () => {
+    const h = host.trim();
+    const sh = socksHost.trim();
+    const p = parsePort(port, 8080);
+    const sp = parsePort(socksPort, 1080);
+    if (socksEnabled && !sh) {
+      setErr(t("settings.proxyHostRequired"));
+      return;
+    }
+    if (!socksEnabled && !h) {
+      setErr(t("settings.proxyHostRequired"));
+      return;
+    }
+    setErr(null);
+    const computedUrl = socksEnabled
+      ? `${socksVersion === "socks4" ? "socks4" : "socks5h"}://${sh}:${sp}`
+      : `http://${h}:${p}`;
+    set({
+      proxyMode: "manual",
+      proxyUrl: computedUrl,
+      proxyHost: h,
+      proxyPort: p,
+      proxyUsername: proxyUser.trim(),
+      proxyPassword: proxyPass,
+      proxyUseHttp: useHttp,
+      proxyUseHttps: useHttps,
+      socksEnabled,
+      socksVersion,
+      socksHost: sh,
+      socksPort: sp,
+      socksUsername: socksUser.trim(),
+      socksPassword: socksPass,
+    });
+    toast({ tone: "success", title: t("settings.saved") });
+  };
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <p className="hint" style={{ margin: 0 }}>{t("settings.proxyHint")}</p>
+      <div className="check-row" role="radiogroup" aria-label={t("settings.proxy")}>
+        {(["none", "system", "manual"] as const).map((m) => (
+          <label key={m} className="check-item">
+            <input type="radio" name="proxy-mode" checked={mode === m} onChange={() => selectMode(m)} />
+            <span>{t(m === "none" ? "settings.proxyNone" : m === "system" ? "settings.proxySystem" : "settings.proxyManual")}</span>
+          </label>
+        ))}
+      </div>
+
+      {mode === "manual" && (
+        <>
+          <div className="proxy-card">
+            <div className="field-label" style={{ color: "var(--text)" }}>{t("settings.proxyHttpTitle")}</div>
+            <div className="grid-2">
+              <div className="field">
+                <label htmlFor="proxy-host">{t("settings.proxyAddress")}</label>
+                <input id="proxy-host" className="input" dir="ltr" placeholder="127.0.0.1" value={host} onChange={(e) => setHost(e.target.value)} spellCheck={false} />
+              </div>
+              <div className="field">
+                <label htmlFor="proxy-port">{t("settings.proxyPort")}</label>
+                <input id="proxy-port" className="input" dir="ltr" type="number" min={1} max={65535} value={port} onChange={(e) => setPort(e.target.value)} />
+              </div>
+              <div className="field">
+                <label htmlFor="proxy-user">{t("settings.proxyUsername")}</label>
+                <input id="proxy-user" className="input" dir="ltr" autoComplete="off" value={proxyUser} onChange={(e) => setProxyUser(e.target.value)} spellCheck={false} />
+              </div>
+              <div className="field">
+                <label htmlFor="proxy-pass">{t("settings.proxyPassword")}</label>
+                <input id="proxy-pass" className="input" dir="ltr" type="password" autoComplete="new-password" value={proxyPass} onChange={(e) => setProxyPass(e.target.value)} />
+              </div>
+            </div>
+            <div className="check-row">
+              <span className="hint">{t("settings.proxyProtocols")}:</span>
+              <label className="check-item">
+                <input type="checkbox" checked={useHttp} onChange={(e) => setUseHttp(e.target.checked)} />
+                <span>HTTP</span>
+              </label>
+              <label className="check-item">
+                <input type="checkbox" checked={useHttps} onChange={(e) => setUseHttps(e.target.checked)} />
+                <span>HTTPS</span>
+              </label>
+            </div>
+          </div>
+
+          <div className="proxy-card">
+            <div className="row" style={{ justifyContent: "space-between" }}>
+              <span className="field-label" style={{ color: "var(--text)" }}>{t("settings.socksTitle")}</span>
+              <Switch label={t("settings.socksTitle")} checked={socksEnabled} onChange={setSocksEnabled} />
+            </div>
+            {socksEnabled && (
+              <>
+                <div className="check-row" role="radiogroup" aria-label={t("settings.socksVersion")}>
+                  <label className="check-item">
+                    <input type="radio" name="socks-ver" checked={socksVersion === "socks4"} onChange={() => setSocksVersion("socks4")} />
+                    <span>SOCKS4</span>
+                  </label>
+                  <label className="check-item">
+                    <input type="radio" name="socks-ver" checked={socksVersion === "socks5"} onChange={() => setSocksVersion("socks5")} />
+                    <span>SOCKS5</span>
+                  </label>
+                </div>
+                <div className="grid-2">
+                  <div className="field">
+                    <label htmlFor="socks-host">{t("settings.proxyAddress")}</label>
+                    <input id="socks-host" className="input" dir="ltr" placeholder="127.0.0.1" value={socksHost} onChange={(e) => setSocksHost(e.target.value)} spellCheck={false} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="socks-port">{t("settings.proxyPort")}</label>
+                    <input id="socks-port" className="input" dir="ltr" type="number" min={1} max={65535} value={socksPort} onChange={(e) => setSocksPort(e.target.value)} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="socks-user">{t("settings.proxyUsername")}</label>
+                    <input id="socks-user" className="input" dir="ltr" autoComplete="off" value={socksUser} onChange={(e) => setSocksUser(e.target.value)} spellCheck={false} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="socks-pass">{t("settings.proxyPassword")}</label>
+                    <input id="socks-pass" className="input" dir="ltr" type="password" autoComplete="new-password" value={socksPass} onChange={(e) => setSocksPass(e.target.value)} />
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          {err && <span className="hint danger-text">{err}</span>}
+          <div className="row">
+            <button type="button" className="btn primary" onClick={saveManual}>
+              {t("actions.save")}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function SpecialKeysModal({ settings, set, onClose }: { settings: Settings; set: (p: Partial<Settings>) => void; onClose: () => void }) {
+  const { t } = useTranslation();
+  const [prevOn, setPrevOn] = useState(settings.preventDownloadKeysEnabled);
+  const [prevKeys, setPrevKeys] = useState<string[]>(settings.preventDownloadKeys);
+  const [forceOn, setForceOn] = useState(settings.forceDownloadKeysEnabled);
+  const [forceKeys, setForceKeys] = useState<string[]>(settings.forceDownloadKeys);
+  const [ignoreAssets, setIgnoreAssets] = useState(settings.forceIgnoreWebAssets);
+
+  const toggle = (list: string[], key: string) => (list.includes(key) ? list.filter((k) => k !== key) : [...list, key]);
+
+  const save = () => {
+    set({
+      preventDownloadKeysEnabled: prevOn,
+      preventDownloadKeys: prevKeys,
+      forceDownloadKeysEnabled: forceOn,
+      forceDownloadKeys: forceKeys,
+      forceIgnoreWebAssets: ignoreAssets,
+    });
+    onClose();
+  };
+
+  return (
+    <Modal
+      title={t("settings.specialKeys")}
+      onClose={onClose}
+      labelId="special-keys-title"
+      footer={
+        <>
+          <button type="button" className="btn" onClick={onClose}>{t("actions.cancel")}</button>
+          <button type="button" className="btn primary" onClick={save}>{t("actions.save")}</button>
+        </>
+      }
+    >
+      <div className="proxy-card">
+        <div className="row" style={{ justifyContent: "space-between" }}>
+          <span className="field-label" style={{ color: "var(--text)" }}>{t("settings.preventKeysLabel")}</span>
+          <Switch label={t("settings.preventKeysLabel")} checked={prevOn} onChange={setPrevOn} />
+        </div>
+        <div className="check-row">
+          {PREVENT_KEY_OPTIONS.map((k) => (
+            <label key={k} className="check-item" style={{ opacity: prevOn ? 1 : 0.5 }}>
+              <input type="checkbox" disabled={!prevOn} checked={prevKeys.includes(k)} onChange={() => setPrevKeys(toggle(prevKeys, k))} />
+              <span>{k}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      <div className="proxy-card">
+        <div className="row" style={{ justifyContent: "space-between" }}>
+          <span className="field-label" style={{ color: "var(--text)" }}>{t("settings.forceKeysLabel")}</span>
+          <Switch label={t("settings.forceKeysLabel")} checked={forceOn} onChange={setForceOn} />
+        </div>
+        <div className="check-row">
+          {FORCE_KEY_OPTIONS.map((k) => (
+            <label key={k} className="check-item" style={{ opacity: forceOn ? 1 : 0.5 }}>
+              <input type="checkbox" disabled={!forceOn} checked={forceKeys.includes(k)} onChange={() => setForceKeys(toggle(forceKeys, k))} />
+              <span>{k}</span>
+            </label>
+          ))}
+        </div>
+        <label className="check-item" style={{ marginTop: 4 }}>
+          <input type="checkbox" checked={ignoreAssets} onChange={(e) => setIgnoreAssets(e.target.checked)} />
+          <span className="hint" style={{ color: "var(--text)" }}>{t("settings.forceIgnoreAssets")}</span>
+        </label>
+      </div>
+    </Modal>
+  );
+}
+
+function CaptureRulesModal({ settings, set, onClose }: { settings: Settings; set: (p: Partial<Settings>) => void; onClose: () => void }) {
+  const { t } = useTranslation();
+  const [tab, setTab] = useState<"types" | "sites">("types");
+  const [incExt, setIncExt] = useState(settings.captureIncludeExtensions.join(" "));
+  const [excExt, setExcExt] = useState(settings.captureExcludeExtensions.join(" "));
+  const [forceSites, setForceSites] = useState(settings.captureForceSites.join(" "));
+  const [excSites, setExcSites] = useState(settings.captureExcludeSites.join(" "));
+
+  const splitList = (s: string) => s.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean);
+
+  const save = () => {
+    set({
+      captureIncludeExtensions: splitList(incExt),
+      captureExcludeExtensions: splitList(excExt),
+      captureForceSites: splitList(forceSites),
+      captureExcludeSites: splitList(excSites),
+    });
+    onClose();
+  };
+
+  return (
+    <Modal
+      title={t("settings.captureRules")}
+      onClose={onClose}
+      wide
+      labelId="capture-rules-title"
+      footer={
+        <>
+          <button type="button" className="btn" onClick={onClose}>{t("actions.cancel")}</button>
+          <button type="button" className="btn primary" onClick={save}>{t("actions.save")}</button>
+        </>
+      }
+    >
+      <div className="modal-tabs" role="tablist">
+        <button type="button" role="tab" className="modal-tab" aria-selected={tab === "types"} onClick={() => setTab("types")}>
+          {t("settings.rulesTabTypes")}
+        </button>
+        <button type="button" role="tab" className="modal-tab" aria-selected={tab === "sites"} onClick={() => setTab("sites")}>
+          {t("settings.rulesTabSites")}
+        </button>
+      </div>
+
+      {tab === "types" && (
+        <>
+          <div className="field">
+            <div className="row" style={{ justifyContent: "space-between" }}>
+              <label htmlFor="inc-ext">{t("settings.includeExtsLabel")}</label>
+              <button type="button" className="btn sm ghost" onClick={() => setIncExt(DEFAULT_INCLUDE_EXTS.join(" "))}>
+                {t("settings.resetDefault")}
+              </button>
+            </div>
+            <textarea id="inc-ext" className="textarea" dir="ltr" rows={3} placeholder="zip rar 7z mp4 mkv exe pdf …" value={incExt} onChange={(e) => setIncExt(e.target.value)} spellCheck={false} />
+            <span className="hint">{t("settings.includeExtsHint")}</span>
+          </div>
+          <div className="field">
+            <label htmlFor="exc-ext">{t("settings.excludeExtsLabel")}</label>
+            <textarea id="exc-ext" className="textarea" dir="ltr" rows={2} placeholder="html css js svg png …" value={excExt} onChange={(e) => setExcExt(e.target.value)} spellCheck={false} />
+            <span className="hint">{t("settings.excludeExtsHint")}</span>
+          </div>
+        </>
+      )}
+
+      {tab === "sites" && (
+        <>
+          <div className="field">
+            <label htmlFor="force-sites">{t("settings.forceSitesLabel")}</label>
+            <textarea id="force-sites" className="textarea" dir="ltr" rows={3} placeholder="soft98.ir *.github.com …" value={forceSites} onChange={(e) => setForceSites(e.target.value)} spellCheck={false} />
+            <span className="hint">{t("settings.forceSitesHint")}</span>
+          </div>
+          <div className="field">
+            <div className="row" style={{ justifyContent: "space-between" }}>
+              <label htmlFor="exc-sites">{t("settings.excludeSitesLabel")}</label>
+              <button type="button" className="btn sm ghost" onClick={() => setExcSites(DEFAULT_EXCLUDE_SITES.join(" "))}>
+                {t("settings.resetDefault")}
+              </button>
+            </div>
+            <textarea id="exc-sites" className="textarea" dir="ltr" rows={3} placeholder="*.update.microsoft.com *download.windowsupdate.com …" value={excSites} onChange={(e) => setExcSites(e.target.value)} spellCheck={false} />
+            <span className="hint">{t("settings.excludeSitesHint")}</span>
+          </div>
+        </>
+      )}
+    </Modal>
   );
 }
 
@@ -637,5 +1020,80 @@ function CategoriesSection({ categories, reload }: { categories: Category[]; rel
         </button>
       </div>
     </>
+  );
+}
+
+
+function BackupSection() {
+  const { t } = useTranslation();
+  const loadSettings = useSettings((s) => s.load);
+  const loadQueues = useQueues((s) => s.load);
+  const { toast, toastError } = useUi();
+  const [includeQueues, setIncludeQueues] = useState(true);
+  const [includeSensitive, setIncludeSensitive] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const doExport = async () => {
+    setBusy(true);
+    try {
+      const path = await saveDialog({
+        defaultPath: "pixidl-settings-backup.json",
+        filters: [{ name: "JSON", extensions: ["json"] }],
+      });
+      if (typeof path !== "string" || !path) return;
+      await api.exportSettingsBackup(path, includeQueues, includeSensitive);
+      toast({ tone: "success", title: t("settings.backupExported") });
+    } catch (e) {
+      toastError(t("toast.error"), e as CommandError);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const doImport = async () => {
+    setBusy(true);
+    try {
+      const path = await openDialog({
+        multiple: false,
+        filters: [{ name: "JSON", extensions: ["json"] }],
+      });
+      if (typeof path !== "string" || !path) return;
+      const problems = await api.importSettingsBackup(path);
+      await loadSettings();
+      await loadQueues();
+      const lang = useSettings.getState().settings?.language;
+      if (lang) applyLanguage(lang);
+      toast({
+        tone: problems.length > 0 ? "info" : "success",
+        title: t("settings.backupImported"),
+        body: problems.length > 0 ? problems.join(" · ") : undefined,
+      });
+    } catch (e) {
+      toastError(t("toast.error"), e as CommandError);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <p className="hint" style={{ margin: 0 }}>{t("settings.backupDesc")}</p>
+      <Row title={t("settings.backupIncludeQueues")} desc={t("settings.backupIncludeQueuesDesc")}>
+        <Switch label={t("settings.backupIncludeQueues")} checked={includeQueues} onChange={setIncludeQueues} />
+      </Row>
+      <Row title={t("settings.backupIncludeSensitive")} desc={t("settings.backupIncludeSensitiveDesc")}>
+        <Switch label={t("settings.backupIncludeSensitive")} checked={includeSensitive} onChange={setIncludeSensitive} />
+      </Row>
+      <div className="row" style={{ gap: 10, marginTop: 6 }}>
+        <button type="button" className="btn primary" disabled={busy} onClick={() => void doExport()}>
+          <Download aria-hidden="true" />
+          {t("settings.backupExport")}
+        </button>
+        <button type="button" className="btn" disabled={busy} onClick={() => void doImport()}>
+          <Upload aria-hidden="true" />
+          {t("settings.backupImport")}
+        </button>
+      </div>
+    </div>
   );
 }

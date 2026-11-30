@@ -109,13 +109,17 @@ export const api = {
   installFfmpeg: () => call<string>("install_ffmpeg"),
   setNativeLabels: (labels: Record<string, string>) => call<void>("set_native_labels", { labels }),
   probeLinks: (urls: string[]) => call<LinkProbe[]>("probe_links", { urls }),
+  exportLinksFile: (path: string, links: string[]) => call<number>("export_links_file", { path, links }),
+  importLinksFile: (path: string) => call<string>("import_links_file", { path }),
+  exportSettingsBackup: (path: string, includeQueues: boolean, includeSensitive: boolean) => call<void>("export_settings_backup", { path, includeQueues, includeSensitive }),
+  importSettingsBackup: (path: string) => call<string[]>("import_settings_backup", { path }),
   // app updates (src-tauri/src/updates.rs)
   getUpdateStatus: () => call<UpdateStatus>("get_update_status"),
   checkForUpdates: () => call<UpdateStatus>("check_for_updates"),
   downloadUpdate: () => call<void>("download_update"),
   cancelUpdateDownload: () => call<boolean>("cancel_update_download"),
   installUpdate: () => call<void>("install_update"),
-  /** Opens a page of the project on GitHub (only github.com/BARZANGHATEA/pixidl/…). */
+  /** Opens a page of the project on GitHub (only github.com/EbiDevSharp/pixidl/…). */
   openProjectPage: (url?: string | null) => call<void>("open_project_page", { url: url ?? null }),
 };
 

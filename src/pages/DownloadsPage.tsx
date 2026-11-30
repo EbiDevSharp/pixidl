@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BrushCleaning, ChevronDown, Download as DownloadIcon, ListOrdered, Pause, Play, Search, Square, Trash2, X } from "lucide-react";
+import { BrushCleaning, ChevronDown, Copy, Download as DownloadIcon, FileDown, FileText, ListOrdered, Pause, Play, Search, Square, Trash2, X } from "lucide-react";
+import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { useUi } from "../stores/ui";
 import { useDownloads } from "../stores/downloads";
 import { useSelection } from "../stores/selection";
@@ -98,6 +99,33 @@ export function DownloadsPage() {
           useSelection.getState().clear();
         }),
     });
+  };
+
+  const bulkCopyLinks = async () => {
+    const links = selectedIds.map((id) => byId[id]?.url).filter((u): u is string => !!u);
+    if (links.length === 0) return;
+    try {
+      await navigator.clipboard.writeText(links.join("\n"));
+      toast({ tone: "success", title: t("bulk.copiedLinks", { count: links.length }) });
+    } catch {
+      toast({ tone: "error", title: t("toast.error") });
+    }
+  };
+
+  const bulkExportLinks = async () => {
+    const links = selectedIds.map((id) => byId[id]?.url).filter((u): u is string => !!u);
+    if (links.length === 0) return;
+    try {
+      const path = await saveDialog({
+        defaultPath: "pixidl-links.txt",
+        filters: [{ name: "Text", extensions: ["txt"] }],
+      });
+      if (typeof path !== "string" || !path) return;
+      const count = await api.exportLinksFile(path, links);
+      toast({ tone: "success", title: t("bulk.exportedLinks", { count }) });
+    } catch (e) {
+      toastError(t("toast.error"), e as CommandError);
+    }
   };
 
   const completedInScope = counts.completed;
@@ -211,6 +239,31 @@ export function DownloadsPage() {
             <Search />
           </button>
         )}
+        <button
+          className="btn sm"
+          aria-label={t("add.importTxt")}
+          title={t("add.importTxt")}
+          onClick={async () => {
+            try {
+              const picked = await openDialog({
+                multiple: false,
+                filters: [{ name: "Links (.txt / Aparat .html)", extensions: ["txt", "html", "htm"] }],
+              });
+              if (typeof picked !== "string" || !picked) return;
+              const text = await api.importLinksFile(picked);
+              if (!text.trim()) {
+                toast({ tone: "info", title: t("add.noLinksInFile") });
+                return;
+              }
+              openAdd(text.trim());
+            } catch (e) {
+              toastError(t("toast.error"), e as CommandError);
+            }
+          }}
+        >
+          <FileText aria-hidden="true" />
+          {t("add.importTxtShort")}
+        </button>
         {hasRunning && (
           <button className="icon-btn" onClick={() => api.pauseAll().catch((e) => toastError(t("toast.error"), e))} aria-label={t("list.pauseAll")} title={t("list.pauseAll")}>
             <Pause />
@@ -280,6 +333,14 @@ export function DownloadsPage() {
                 <ListOrdered aria-hidden="true" />
                 {t("queues.moveTo")}
                 <ChevronDown aria-hidden="true" />
+              </button>
+              <button className="btn sm ghost" onClick={() => void bulkCopyLinks()}>
+                <Copy aria-hidden="true" />
+                {t("bulk.copyLinks")}
+              </button>
+              <button className="btn sm ghost" onClick={() => void bulkExportLinks()}>
+                <FileDown aria-hidden="true" />
+                {t("bulk.exportLinks")}
               </button>
               <button className="btn sm ghost danger-text" onClick={bulkRemove}>
                 <Trash2 aria-hidden="true" />

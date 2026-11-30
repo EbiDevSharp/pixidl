@@ -580,6 +580,41 @@ impl DownloadManager {
         self.update_settings_sync(new)
     }
 
+    /// Persists only the main window's geometry/maximized state without rebuilding
+    /// network clients or touching active transfers.
+    pub fn save_window_state(
+        &self,
+        width: Option<u32>,
+        height: Option<u32>,
+        x: Option<i32>,
+        y: Option<i32>,
+        maximized: bool,
+    ) {
+        let mut s = (*self.settings()).clone();
+        let mut changed = s.window_maximized != maximized;
+        s.window_maximized = maximized;
+        if let (Some(w), Some(h)) = (width, height) {
+            if w >= 400 && h >= 300 {
+                if s.window_width != Some(w) || s.window_height != Some(h) {
+                    s.window_width = Some(w);
+                    s.window_height = Some(h);
+                    changed = true;
+                }
+            }
+        }
+        if let (Some(px), Some(py)) = (x, y) {
+            if s.window_x != Some(px) || s.window_y != Some(py) {
+                s.window_x = Some(px);
+                s.window_y = Some(py);
+                changed = true;
+            }
+        }
+        if changed {
+            let _ = self.inner.db.save_settings(&s);
+            *self.inner.settings.write() = Arc::new(s);
+        }
+    }
+
     pub fn categories(&self) -> Result<Vec<Category>> {
         self.inner.db.categories()
     }

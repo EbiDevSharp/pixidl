@@ -141,7 +141,22 @@ pub fn network_args(settings: &Settings) -> Vec<String> {
     let mut a = Vec::new();
     match settings.proxy_mode {
         ProxyMode::None => a.extend(["--proxy".to_string(), String::new()]),
-        ProxyMode::Manual if !settings.proxy_url.trim().is_empty() => a.extend(["--proxy".to_string(), settings.proxy_url.trim().to_string()]),
+        ProxyMode::Manual if !settings.proxy_url.trim().is_empty() => {
+            let mut proxy_str = settings.proxy_url.trim().to_string();
+            let (user, pass) = if settings.socks_enabled && !settings.socks_host.trim().is_empty() {
+                (settings.socks_username.trim(), settings.socks_password.as_str())
+            } else {
+                (settings.proxy_username.trim(), settings.proxy_password.as_str())
+            };
+            if !user.is_empty() {
+                if let Ok(mut u) = url::Url::parse(&proxy_str) {
+                    let _ = u.set_username(user);
+                    let _ = u.set_password((!pass.is_empty()).then_some(pass));
+                    proxy_str = u.to_string();
+                }
+            }
+            a.extend(["--proxy".to_string(), proxy_str]);
+        }
         _ => {}
     }
     let browser = settings.video_cookies_browser.trim();
@@ -253,7 +268,161 @@ pub fn generic_presets(ffmpeg: bool) -> Vec<FormatPreset> {
 }
 
 fn wants_playlist(u: &url::Url) -> bool {
-    u.query_pairs().any(|(k, _)| k == "list") || u.path().contains("/playlist")
+    u.query_pairs().any(|(k, _)| k == "list" || k == "playlist") || u.path().contains("/playlist")
+}
+
+fn is_aparat_url(u: &url::Url) -> bool {
+    u.host_str()
+        .map(|h| h.trim_start_matches("www.").trim_start_matches("m.").eq_ignore_ascii_case("aparat.com"))
+        .unwrap_or(false)
+}
+
+fn aparat_video_uid(u: &url::Url) -> Option<String> {
+    if !is_aparat_url(u) {
+        return None;
+    }
+    let segs: Vec<&str> = u.path_segments()?.filter(|s| !s.is_empty()).collect();
+    if segs.len() >= 2 && segs[0].eq_ignore_ascii_case("v") {
+        let uid = segs[1].trim();
+        if !uid.is_empty() && uid.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+            return Some(uid.to_string());
+        }
+    }
+    if let Some(pos) = segs.iter().position(|s| s.eq_ignore_ascii_case("videohash")) {
+        if let Some(uid) = segs.get(pos + 1) {
+            let uid = uid.trim();
+            if !uid.is_empty() && uid.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+                return Some(uid.to_string());
+            }
+        }
+    }
+    None
+}
+
+fn aparat_playlist_id(u: &url::Url) -> Option<String> {
+    if !is_aparat_url(u) {
+        return None;
+    }
+    if let Some((_, v)) = u.query_pairs().find(|(k, _)| k == "playlist") {
+        let id = v.trim();
+        if !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+            return Some(id.to_string());
+        }
+    }
+    let segs: Vec<&str> = u.path_segments()?.filter(|s| !s.is_empty()).collect();
+    if segs.len() >= 2 && segs[0].eq_ignore_ascii_case("playlist") {
+        let id = segs[1].trim();
+        if !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+            return Some(id.to_string());
+        }
+    }
+    None
+}
+
+async fn fetch_aparat_video_api(uid: &str, settings: &Settings) -> Result<serde_json::Value> {
+    let client = crate::engines::http::build_client(settings)?;
+    let api_url = format!("https://www.aparat.com/api/fa/v1/video/video/show/videohash/{uid}");
+    let resp = tokio::time::timeout(
+        Duration::from_secs(20),
+        client
+            .get(&api_url)
+            .header(reqwest::header::ACCEPT, "application/json")
+            .header(reqwest::header::ACCEPT_LANGUAGE, "fa,en;q=0.8")
+            .send(),
+    )
+    .await
+    .map_err(|_| DownloadError::new(ErrorKind::Timeout, "Aparat API timed out"))?
+    .map_err(|e| DownloadError::new(ErrorKind::NetworkUnavailable, "Could not reach Aparat API").with_detail(e.to_string()))?;
+    if !resp.status().is_success() {
+        return Err(DownloadError::new(ErrorKind::ExtractorFailed, format!("Aparat API returned HTTP {}", resp.status().as_u16())));
+    }
+    let body = resp
+        .text()
+        .await
+        .map_err(|e| DownloadError::new(ErrorKind::NetworkUnavailable, "Could not read Aparat API response").with_detail(e.to_string()))?;
+    serde_json::from_str::<serde_json::Value>(&body)
+        .map_err(|e| DownloadError::new(ErrorKind::ExtractorFailed, "Invalid Aparat API response").with_detail(e.to_string()))
+}
+
+fn parse_aparat_height(profile: &str) -> Option<u32> {
+    let digits: String = profile.chars().filter(|c| c.is_ascii_digit()).collect();
+    digits.parse::<u32>().ok().filter(|&h| h >= 100 && h <= 4320)
+}
+
+/// Resolves direct MP4 URL + title from Aparat's public API when yt-dlp fails.
+async fn resolve_aparat_direct_mp4(uid: &str, chosen_selector: Option<&str>, settings: &Settings) -> Option<(String, String)> {
+    let val = fetch_aparat_video_api(uid, settings).await.ok()?;
+    let attrs = val.get("data")?.get("attributes")?;
+    let title = opt_str(attrs, "title").unwrap_or_else(|| format!("aparat_{uid}"));
+    let max_h: Option<u32> = chosen_selector.and_then(|s| {
+        if let Some(idx) = s.find("height<=") {
+            let rest = &s[idx + 8..];
+            let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+            digits.parse::<u32>().ok()
+        } else {
+            parse_aparat_height(s)
+        }
+    });
+    let mut candidates: Vec<(u32, String)> = Vec::new();
+    if let Some(arr) = attrs.get("file_link_all").and_then(|v| v.as_array()) {
+        for item in arr {
+            let h = opt_str(item, "profile").and_then(|p| parse_aparat_height(&p)).unwrap_or(0);
+            if let Some(url) = item.get("urls").and_then(|u| u.as_array()).and_then(|a| a.first()).and_then(|u| u.as_str()) {
+                if url.starts_with("http") {
+                    candidates.push((h, url.to_string()));
+                }
+            }
+        }
+    }
+    if candidates.is_empty() {
+        if let Some(u) = opt_str(attrs, "file_link").filter(|u| u.starts_with("http")) {
+            return Some((u, title));
+        }
+        return None;
+    }
+    candidates.sort_by_key(|(h, _)| *h);
+    let picked = if let Some(limit) = max_h {
+        candidates.iter().rev().find(|(h, _)| *h <= limit).or_else(|| candidates.first())
+    } else {
+        candidates.last()
+    };
+    picked.map(|(_, url)| (url.clone(), title))
+}
+
+/// Extracts unique `https://www.aparat.com/v/<uid>` links from Aparat HTML
+/// (`data-uid="<uid>"` attributes, matching Aparat playlist/channel markup).
+pub fn extract_aparat_links_from_html(html: &str) -> Vec<String> {
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    let mut rest = html;
+    while let Some(pos) = rest.find("data-uid") {
+        rest = &rest[pos + "data-uid".len()..];
+        let trimmed = rest.trim_start();
+        let Some(after_eq) = trimmed.strip_prefix('=') else { continue };
+        let after_ws = after_eq.trim_start();
+        let Some(quote) = after_ws.chars().next().filter(|&c| c == '"' || c == '\'') else { continue };
+        let after_q = &after_ws[1..];
+        let Some(end) = after_q.find(quote) else { continue };
+        let uid = after_q[..end].trim();
+        if !uid.is_empty()
+            && uid.len() <= 32
+            && uid.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+            && seen.insert(uid.to_string())
+        {
+            out.push(format!("https://www.aparat.com/v/{uid}"));
+        }
+        rest = &after_q[end + 1..];
+    }
+    out
+}
+
+fn extract_html_title(html: &str) -> Option<String> {
+    let lower = html.to_ascii_lowercase();
+    let start = lower.find("<title")?;
+    let after_open = html[start..].find('>')? + start + 1;
+    let end = lower[after_open..].find("</title>")? + after_open;
+    let t = html[after_open..end].trim();
+    if t.is_empty() { None } else { Some(t.to_string()) }
 }
 
 impl VideoEngine {
@@ -494,13 +663,229 @@ impl VideoEngine {
     /// URL that also names a playlist (`&list=`) gets the playlist attached.
     pub async fn inspect(&self, url: &str, settings: &Settings) -> Result<VideoInfo> {
         let u = http_url(url)?;
-        let mut info = self.dump_json(&u, settings, false).await?;
+        let ffmpeg = self.tools.find("ffmpeg", &settings.ffmpeg_path).is_some();
+        // Aparat playlist / channel URLs: try yt-dlp first, and fall back to
+        // direct HTML `data-uid` extraction so playlists always resolve cleanly.
+        if is_aparat_url(&u) && wants_playlist(&u) && !u.path().starts_with("/v/") {
+            if let Ok(pl) = self.dump_json(&u, settings, true).await {
+                if pl.playlist.as_ref().is_some_and(|p| !p.entries.is_empty()) {
+                    return Ok(pl);
+                }
+            }
+            if let Ok(pl_info) = self.inspect_aparat_playlist(&u, settings, ffmpeg).await {
+                return Ok(pl_info);
+            }
+        }
+        // For Aparat single videos, prefer Aparat's fast JSON API if yt-dlp fails.
+        let mut info = match self.dump_json(&u, settings, false).await {
+            Ok(i) => i,
+            Err(err) => {
+                if let Some(uid) = aparat_video_uid(&u) {
+                    if let Ok(mut single) = self.inspect_aparat_single(&uid, &u, settings, ffmpeg).await {
+                        if wants_playlist(&u) {
+                            if let Ok(pl_info) = self.inspect_aparat_playlist(&u, settings, ffmpeg).await {
+                                single.playlist = pl_info.playlist.filter(|p| p.entries.len() > 1);
+                            }
+                        }
+                        return Ok(single);
+                    }
+                }
+                if is_aparat_url(&u) {
+                    if let Ok(pl_info) = self.inspect_aparat_playlist(&u, settings, ffmpeg).await {
+                        return Ok(pl_info);
+                    }
+                }
+                return Err(err);
+            }
+        };
         if info.playlist.is_none() && wants_playlist(&u) {
             if let Ok(pl) = self.dump_json(&u, settings, true).await {
                 info.playlist = pl.playlist.filter(|p| p.entries.len() > 1);
             }
+            if info.playlist.is_none() && is_aparat_url(&u) {
+                if let Ok(pl_info) = self.inspect_aparat_playlist(&u, settings, ffmpeg).await {
+                    info.playlist = pl_info.playlist.filter(|p| p.entries.len() > 1);
+                }
+            }
         }
         Ok(info)
+    }
+
+    async fn inspect_aparat_single(&self, uid: &str, u: &url::Url, settings: &Settings, ffmpeg_available: bool) -> Result<VideoInfo> {
+        let val = fetch_aparat_video_api(uid, settings).await?;
+        let attrs = val
+            .get("data")
+            .and_then(|d| d.get("attributes"))
+            .ok_or_else(|| DownloadError::new(ErrorKind::ExtractorFailed, "Aparat video data missing"))?;
+        let title = opt_str(attrs, "title").unwrap_or_else(|| format!("Aparat {uid}"));
+        let thumbnail = opt_str(attrs, "big_poster")
+            .or_else(|| opt_str(attrs, "small_poster"))
+            .filter(|t| t.starts_with("http"));
+        let duration_seconds = attrs.get("duration").and_then(|d| d.as_f64().or_else(|| d.as_str().and_then(|s| s.parse().ok())));
+        let uploader = opt_str(attrs, "sender_name").or_else(|| opt_str(attrs, "username"));
+        let mut formats = Vec::new();
+        if let Some(arr) = attrs.get("file_link_all").and_then(|v| v.as_array()) {
+            for item in arr {
+                let profile = opt_str(item, "profile").unwrap_or_else(|| "mp4".into());
+                let height = parse_aparat_height(&profile);
+                formats.push(VideoFormat {
+                    format_id: profile.clone(),
+                    ext: "mp4".into(),
+                    resolution: Some(profile.clone()),
+                    height,
+                    fps: None,
+                    vcodec: Some("h264".into()),
+                    acodec: Some("aac".into()),
+                    filesize: None,
+                    tbr: None,
+                    note: Some(profile),
+                    has_video: true,
+                    has_audio: true,
+                });
+            }
+        }
+        let presets = if formats.is_empty() {
+            generic_presets(ffmpeg_available)
+        } else {
+            build_presets(&formats, ffmpeg_available)
+        };
+        Ok(VideoInfo {
+            playlist: None,
+            id: uid.to_string(),
+            title,
+            thumbnail,
+            duration_seconds,
+            uploader,
+            extractor: Some("Aparat".into()),
+            webpage_url: u.to_string(),
+            is_live: false,
+            formats,
+            presets,
+            ffmpeg_available,
+        })
+    }
+
+    async fn inspect_aparat_playlist(&self, u: &url::Url, settings: &Settings, ffmpeg_available: bool) -> Result<VideoInfo> {
+        let client = crate::engines::http::build_client(settings)?;
+        // 1. Try Aparat's official playlist JSON API first (works even on JS-rendered pages).
+        if let Some(pl_id) = aparat_playlist_id(u) {
+            let api_url = format!("https://www.aparat.com/api/fa/v1/video/playlist/one/playlist_id/{pl_id}");
+            if let Ok(Ok(resp)) = tokio::time::timeout(
+                Duration::from_secs(20),
+                client.get(&api_url).header(reqwest::header::ACCEPT, "application/json").send(),
+            )
+            .await
+            {
+                if resp.status().is_success() {
+                    if let Ok(body) = resp.text().await {
+                        if let Ok(val) = serde_json::from_str::<serde_json::Value>(&body) {
+                        let title = val
+                            .get("data")
+                            .and_then(|d| d.get("attributes"))
+                            .and_then(|a| opt_str(a, "title"))
+                            .unwrap_or_else(|| format!("Aparat Playlist {pl_id}"));
+                        let mut entries = Vec::new();
+                        if let Some(inc) = val.get("included").and_then(|v| v.as_array()) {
+                            for item in inc {
+                                if item.get("type").and_then(|t| t.as_str()) != Some("Video") {
+                                    continue;
+                                }
+                                let Some(a) = item.get("attributes") else { continue };
+                                let Some(uid) = opt_str(a, "uid") else { continue };
+                                let idx = entries.len() as u32 + 1;
+                                entries.push(PlaylistEntry {
+                                    index: idx,
+                                    id: uid.clone(),
+                                    title: opt_str(a, "title").unwrap_or_else(|| format!("Aparat #{idx}: {uid}")),
+                                    url: format!("https://www.aparat.com/v/{uid}"),
+                                    duration_seconds: a.get("duration").and_then(|d| d.as_f64()),
+                                });
+                                if entries.len() >= MAX_PLAYLIST_ENTRIES {
+                                    break;
+                                }
+                            }
+                        }
+                        if !entries.is_empty() {
+                            let pl = PlaylistInfo {
+                                id: pl_id,
+                                title: title.clone(),
+                                uploader: Some("Aparat".into()),
+                                entries,
+                            };
+                            return Ok(VideoInfo {
+                                id: pl.id.clone(),
+                                title,
+                                thumbnail: None,
+                                duration_seconds: None,
+                                uploader: Some("Aparat".into()),
+                                extractor: Some("Aparat".into()),
+                                webpage_url: u.to_string(),
+                                is_live: false,
+                                formats: vec![],
+                                presets: generic_presets(ffmpeg_available),
+                                ffmpeg_available,
+                                playlist: Some(pl),
+                            });
+                        }
+                        }
+                    }
+                }
+            }
+        }
+        let resp = tokio::time::timeout(
+            Duration::from_secs(20),
+            client
+                .get(u.as_str())
+                .header(reqwest::header::ACCEPT_LANGUAGE, "fa,en;q=0.8")
+                .send(),
+        )
+        .await
+        .map_err(|_| DownloadError::new(ErrorKind::Timeout, "Aparat playlist request timed out"))?
+        .map_err(|e| DownloadError::new(ErrorKind::NetworkUnavailable, "Could not fetch Aparat page").with_detail(e.to_string()))?;
+        let html = resp
+            .text()
+            .await
+            .map_err(|e| DownloadError::new(ErrorKind::NetworkUnavailable, "Could not read Aparat page").with_detail(e.to_string()))?;
+        let links = extract_aparat_links_from_html(&html);
+        if links.is_empty() {
+            return Err(DownloadError::new(ErrorKind::ExtractorFailed, "No videos found on Aparat page"));
+        }
+        let title = extract_html_title(&html).unwrap_or_else(|| "Aparat Playlist".into());
+        let entries: Vec<PlaylistEntry> = links
+            .into_iter()
+            .take(MAX_PLAYLIST_ENTRIES)
+            .enumerate()
+            .map(|(i, link)| {
+                let uid = link.rsplit('/').next().unwrap_or("").to_string();
+                PlaylistEntry {
+                    index: i as u32 + 1,
+                    id: uid.clone(),
+                    title: format!("Aparat #{}: {uid}", i + 1),
+                    url: link,
+                    duration_seconds: None,
+                }
+            })
+            .collect();
+        let pl = PlaylistInfo {
+            id: u.path().trim_matches('/').to_string(),
+            title: title.clone(),
+            uploader: Some("Aparat".into()),
+            entries,
+        };
+        Ok(VideoInfo {
+            id: pl.id.clone(),
+            title,
+            thumbnail: None,
+            duration_seconds: None,
+            uploader: Some("Aparat".into()),
+            extractor: Some("Aparat".into()),
+            webpage_url: u.to_string(),
+            is_live: false,
+            formats: vec![],
+            presets: generic_presets(ffmpeg_available),
+            ffmpeg_available,
+            playlist: Some(pl),
+        })
     }
 
     async fn dump_json(&self, u: &url::Url, settings: &Settings, flat_playlist: bool) -> Result<VideoInfo> {
@@ -603,7 +988,19 @@ async fn run(tools: Arc<ToolLocator>, mut ctx: JobContext) -> Result<EngineOutco
     let tmp = partial_dir(&save_dir, &d.id);
     tokio::fs::create_dir_all(&tmp).await.map_err(|e| DownloadError::fs("Cannot create destination folder", &e))?;
 
-    let selector = format_selector(d.engine_options.format_id.as_deref(), ffmpeg.is_some());
+    let mut target_url = u.to_string();
+    let mut custom_output: Option<String> = None;
+    let mut selector = format_selector(d.engine_options.format_id.as_deref(), ffmpeg.is_some());
+    // For Aparat videos, resolve the direct MP4 URL from Aparat's official API
+    // so downloads work reliably even when yt-dlp's Aparat extractor breaks.
+    if let Some(uid) = aparat_video_uid(&u) {
+        if let Some((mp4_url, title)) = resolve_aparat_direct_mp4(&uid, d.engine_options.format_id.as_deref(), &ctx.settings).await {
+            target_url = mp4_url;
+            let safe = security::sanitize_filename(&title);
+            custom_output = Some(format!("{safe} [{uid}].%(ext)s"));
+            selector = "best".to_string();
+        }
+    }
     let mut cmd = command(&bin);
     cmd.args(["--ignore-config", "--no-playlist", "--no-color", "--newline", "--progress", "--no-simulate", "--continue", "--windows-filenames", "--no-mtime"]);
     cmd.arg("--progress-template").arg(format!(
@@ -614,7 +1011,7 @@ async fn run(tools: Arc<ToolLocator>, mut ctx: JobContext) -> Result<EngineOutco
     cmd.arg("-f").arg(&selector);
     cmd.arg("-P").arg(&save_dir);
     cmd.arg("-P").arg(format!("temp:{}", tmp.display()));
-    cmd.arg("-o").arg("%(title).150B [%(id)s].%(ext)s");
+    cmd.arg("-o").arg(custom_output.as_deref().unwrap_or("%(title).150B [%(id)s].%(ext)s"));
     cmd.arg("--retries").arg(ctx.settings.retry_count.max(1).to_string());
     cmd.arg("--socket-timeout").arg(ctx.settings.read_timeout_secs.to_string());
     if let Some(ff) = &ffmpeg {
@@ -644,7 +1041,7 @@ async fn run(tools: Arc<ToolLocator>, mut ctx: JobContext) -> Result<EngineOutco
     if let Some(r) = d.referrer.as_deref().filter(|r| r.starts_with("http")) {
         cmd.arg("--referer").arg(r);
     }
-    cmd.arg("--").arg(u.as_str());
+    cmd.arg("--").arg(&target_url);
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
 
     let mut child = cmd.spawn().map_err(|e| missing_ytdlp().with_detail(e.to_string()))?;

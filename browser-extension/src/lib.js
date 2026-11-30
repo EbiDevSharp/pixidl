@@ -509,11 +509,20 @@ export function normalizeHost(input) {
   return host;
 }
 
-/** Whether `host` is one of `sites` or a subdomain of one. */
+/** Whether `host` matches any entry in `sites` (exact, subdomain, or `*` wildcard). */
 export function hostMatches(host, sites) {
   const h = String(host ?? "").toLowerCase().replace(/\.$/, "");
   if (!h || !Array.isArray(sites)) return false;
-  return sites.some((site) => typeof site === "string" && site && (h === site || h.endsWith(`.${site}`) || h === `www.${site}`));
+  return sites.some((raw) => {
+    if (typeof raw !== "string" || !raw) return false;
+    const site = raw.trim().toLowerCase().replace(/\.$/, "");
+    if (!site) return false;
+    if (site.includes("*")) {
+      const re = new RegExp(`^${site.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")}$`, "i");
+      return re.test(h);
+    }
+    return h === site || h.endsWith(`.${site}`) || h === `www.${site}`;
+  });
 }
 
 /** "zip, .ISO  exe" (or an array) -> ["zip", "iso", "exe"]. */
@@ -640,15 +649,20 @@ export function captureDecision(item, { settings = DEFAULT_SETTINGS, ping = null
   if ((Array.isArray(ownUrls) ? ownUrls : []).map(supportedUrl).some((u) => u && candidates.includes(u))) return no("own_download");
   const bypassed = (Array.isArray(bypass) ? bypass : []).some((b) => b && Number(b.until) > now && candidates.includes(supportedUrl(b.url)));
   if (bypassed) return no("bypass");
-  const sites = settings.captureExcludedSites;
-  if (hostMatches(hostOf(rawUrl), sites) || hostMatches(hostOf(rawFinal), sites) || hostMatches(hostOf(item.referrer), sites)) return no("excluded_site");
-  const skip = settings.captureSkipExtensions ?? [];
-  if (skip.length > 0) {
-    const ext = fileExtension(basename(item.filename)) || fileExtension(url);
-    if (ext && skip.includes(ext)) return no("skipped_type");
-  }
+  const rules = ping?.capture_rules ?? null;
+  const appExcludeSites = Array.isArray(rules?.exclude_sites) ? rules.exclude_sites : [];
+  const appForceSites = Array.isArray(rules?.force_sites) ? rules.force_sites : [];
+  const sites = [...(settings.captureExcludedSites ?? []), ...appExcludeSites];
+  const hosts = [hostOf(rawUrl), hostOf(rawFinal), hostOf(item.referrer)];
+  if (hosts.some((h) => hostMatches(h, sites))) return no("excluded_site");
+  const forcedBySite = appForceSites.length > 0 && hosts.some((h) => hostMatches(h, appForceSites));
+  const ext = fileExtension(basename(item.filename)) || fileExtension(url);
+  const skip = [...(settings.captureSkipExtensions ?? []), ...(Array.isArray(rules?.exclude_extensions) ? rules.exclude_extensions : [])];
+  if (skip.length > 0 && ext && skip.includes(ext)) return no("skipped_type");
+  const includeExts = Array.isArray(rules?.include_extensions) ? rules.include_extensions : [];
+  if (!forcedBySite && includeExts.length > 0 && (!ext || !includeExts.includes(ext))) return no("unlisted_type");
   const size = Number(item.totalBytes) > 0 ? Number(item.totalBytes) : Number(item.fileSize);
-  if (!meetsMinSize(size, settings.minSizeKb)) return no("too_small");
+  if (!forcedBySite && !meetsMinSize(size, settings.minSizeKb)) return no("too_small");
   if (!appReachable(ping, now)) return no("app_unreachable");
   return { capture: true, reason: "ok", url };
 }
@@ -662,6 +676,7 @@ export function pingSummary(resp, now = Date.now()) {
       accent_color: safeAccent(resp.accent_color),
       language: typeof resp.language === "string" ? resp.language.slice(0, 16) : "",
       integration_enabled: resp.integration_enabled !== false,
+      ...(resp.capture_rules && typeof resp.capture_rules === "object" ? { capture_rules: resp.capture_rules } : {}),
       checked_at: now,
     };
   }

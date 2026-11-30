@@ -15,18 +15,63 @@ export function formatBytes(bytes: number | null | undefined, locale = "en"): st
   return `${new Intl.NumberFormat(locale, { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(v)} ${UNITS[i]}`;
 }
 
-import type { SpeedUnit } from "../types";
+import type { CalendarSystem, SpeedUnit } from "../types";
+import { formatJalaliDateTime, resolveCalendar } from "./jalali";
 
-const SPEED_UNITS: Record<SpeedUnit, { base: number; mult: number; labels: string[] }> = {
+let activeCalendar: CalendarSystem = "auto";
+export function setActiveCalendar(calendar: CalendarSystem | undefined) {
+  activeCalendar = calendar ?? "auto";
+}
+
+export type LimitUnit = "kb" | "mb" | "kib" | "mib" | "kbit" | "mbit";
+
+export const LIMIT_UNITS: { id: LimitUnit; label: string; toBps: number }[] = [
+  { id: "kb", label: "KB/s", toBps: 1024 },
+  { id: "mb", label: "MB/s", toBps: 1024 * 1024 },
+  { id: "kib", label: "KiB/s", toBps: 1024 },
+  { id: "mib", label: "MiB/s", toBps: 1024 * 1024 },
+  { id: "kbit", label: "Kbps", toBps: 1000 / 8 },
+  { id: "mbit", label: "Mbps", toBps: (1000 * 1000) / 8 },
+];
+
+export function defaultLimitUnitFor(unit: SpeedUnit = "bytes_binary"): LimitUnit {
+  switch (unit) {
+    case "bytes_iec":
+      return "mib";
+    case "bits_decimal":
+    case "bits_binary":
+    case "mbit_fixed":
+      return "mbit";
+    case "kbit_fixed":
+      return "kbit";
+    case "kb_fixed":
+      return "kb";
+    default:
+      return "mb";
+  }
+}
+
+const SPEED_UNITS: Record<SpeedUnit, { base: number; mult: number; labels: string[]; fixedIndex?: number }> = {
   bytes_binary: { base: 1024, mult: 1, labels: ["B/s", "KB/s", "MB/s", "GB/s", "TB/s"] },
   bytes_decimal: { base: 1000, mult: 1, labels: ["B/s", "KB/s", "MB/s", "GB/s", "TB/s"] },
   bytes_iec: { base: 1024, mult: 1, labels: ["B/s", "KiB/s", "MiB/s", "GiB/s", "TiB/s"] },
   bits_decimal: { base: 1000, mult: 8, labels: ["bps", "Kbps", "Mbps", "Gbps", "Tbps"] },
   bits_binary: { base: 1024, mult: 8, labels: ["bps", "Kibps", "Mibps", "Gibps", "Tibps"] },
+  kb_fixed: { base: 1024, mult: 1, labels: ["B/s", "KB/s"], fixedIndex: 1 },
+  mb_fixed: { base: 1024, mult: 1, labels: ["B/s", "KB/s", "MB/s"], fixedIndex: 2 },
+  kbit_fixed: { base: 1000, mult: 8, labels: ["bps", "Kbps"], fixedIndex: 1 },
+  mbit_fixed: { base: 1000, mult: 8, labels: ["bps", "Kbps", "Mbps"], fixedIndex: 2 },
 };
 
 export function formatSpeed(bps: number | null | undefined, locale = "en", unit: SpeedUnit = "bytes_binary"): string {
   const cfg = SPEED_UNITS[unit] ?? SPEED_UNITS.bytes_binary;
+  if (cfg.fixedIndex !== undefined) {
+    const label = cfg.labels[cfg.fixedIndex];
+    if (!bps || bps <= 0) return `0 ${label}`;
+    const v = (bps * cfg.mult) / cfg.base ** cfg.fixedIndex;
+    const digits = v >= 100 ? 0 : v >= 10 ? 1 : 2;
+    return `${new Intl.NumberFormat(locale, { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(v)} ${label}`;
+  }
   if (!bps || bps <= 0) return `0 ${cfg.labels[0]}`;
   let v = bps * cfg.mult;
   let i = 0;
@@ -72,7 +117,7 @@ export function formatDuration(seconds: number | null | undefined): string | nul
 }
 
 /** "12s ago", "5m ago", "3h ago", otherwise a short date. */
-export function formatRelative(iso: string | null | undefined, now = Date.now(), locale = "en"): string {
+export function formatRelative(iso: string | null | undefined, now = Date.now(), locale = "en", calendar?: CalendarSystem): string {
   if (!iso) return "";
   const t = Date.parse(iso);
   if (Number.isNaN(t)) return "";
@@ -81,14 +126,22 @@ export function formatRelative(iso: string | null | undefined, now = Date.now(),
   if (diff < 60) return rtf.format(-diff, "second");
   if (diff < 3600) return rtf.format(-Math.floor(diff / 60), "minute");
   if (diff < 86400) return rtf.format(-Math.floor(diff / 3600), "hour");
-  return formatDate(iso, locale);
+  return formatDate(iso, locale, calendar);
 }
 
-export function formatDate(iso: string | null | undefined, locale = "en"): string {
+export function formatDate(
+  iso: string | null | undefined,
+  locale = "en",
+  calendar?: CalendarSystem,
+  style: "medium" | "short" = "medium",
+): string {
   if (!iso) return "";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(d);
+  if (resolveCalendar(calendar ?? activeCalendar, locale) === "jalali") {
+    return formatJalaliDateTime(d, locale, style);
+  }
+  return new Intl.DateTimeFormat(locale, { dateStyle: style, timeStyle: "short" }).format(d);
 }
 
 /** Parses "10", "1.5" (MB/s) into bytes/s; empty → null (unlimited). */

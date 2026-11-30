@@ -28,9 +28,9 @@ use crate::error::{DownloadError, Result};
 use crate::settings::Settings;
 use crate::types::ErrorKind;
 
-pub const REPO_URL: &str = "https://github.com/BARZANGHATEA/pixidl";
-pub const RELEASES_URL: &str = "https://github.com/BARZANGHATEA/pixidl/releases";
-pub const API_REPO_URL: &str = "https://api.github.com/repos/BARZANGHATEA/pixidl";
+pub const REPO_URL: &str = "https://github.com/EbiDevSharp/pixidl";
+pub const RELEASES_URL: &str = "https://github.com/EbiDevSharp/pixidl/releases";
+pub const API_REPO_URL: &str = "https://api.github.com/repos/EbiDevSharp/pixidl";
 /// Suffix of the NSIS installer the release workflow publishes.
 pub const INSTALLER_SUFFIX: &str = "_x64-setup.exe";
 pub const CHECKSUMS_ASSET: &str = "SHA256SUMS.txt";
@@ -39,7 +39,7 @@ const MAX_API_BODY: usize = 8 * 1024 * 1024;
 const MAX_SUMS_BODY: usize = 64 * 1024;
 const MAX_NOTES_CHARS: usize = 20_000;
 const API_TIMEOUT: Duration = Duration::from_secs(30);
-const UPDATER_AGENT: &str = concat!("pixidl/", env!("CARGO_PKG_VERSION"), " (updater; +https://github.com/BARZANGHATEA/pixidl)");
+const UPDATER_AGENT: &str = concat!("pixidl/", env!("CARGO_PKG_VERSION"), " (updater; +https://github.com/EbiDevSharp/pixidl)");
 
 // ---------------------------------------------------------------- types
 
@@ -704,7 +704,7 @@ mod tests {
         let p = HostPolicy::github();
         let u = |s: &str| url::Url::parse(s).unwrap();
         assert!(p.allows(&u("https://api.github.com/repos/a/b/releases")));
-        assert!(p.allows(&u("https://github.com/BARZANGHATEA/pixidl/releases/download/v1/x.exe")));
+        assert!(p.allows(&u("https://github.com/EbiDevSharp/pixidl/releases/download/v1/x.exe")));
         assert!(!p.allows(&u("http://github.com/x")));
         assert!(!p.allows(&u("https://github.com.evil.example/x")));
         assert!(!p.allows(&u("https://user:pw@github.com/x")));

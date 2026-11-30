@@ -43,7 +43,9 @@ function pixidlContentScript() {
   const uiDir = t("uiDirection") === "rtl" ? "rtl" : "ltr";
 
   let settings = { ...DEFAULT_SETTINGS };
+  let captureRules = null;
   let accent = safeAccent(null);
+  const heldSpecial = new Set();
   let alive = true;
   const disposers = [];
 
@@ -866,6 +868,7 @@ function pixidlContentScript() {
     try {
       const stored = await api.storage.local.get([...SETTING_KEYS, "lastPing"]);
       settings = sanitizeSettings(stored);
+      captureRules = stored.lastPing?.capture_rules ?? null;
       accent = safeAccent(stored.lastPing?.accent_color);
     } catch {
       // Defaults apply.
@@ -1072,21 +1075,70 @@ function pixidlContentScript() {
     });
   }
 
-  // Alt+click on a link leaves its download to the browser: the background is
-  // told before the download starts, so it does not hand it to pixidl.
-  function onAltClick(e) {
-    if (!e.altKey || e.button !== 0) return;
+  const WEB_ASSET_EXTS = new Set(["htm", "html", "php", "asp", "aspx", "jsp", "css", "js", "mjs", "png", "jpg", "jpeg", "gif", "webp", "svg", "ico"]);
+
+  function keyActive(e, name) {
+    if (name === "Alt") return e.altKey;
+    if (name === "Shift") return e.shiftKey;
+    if (name === "Ctrl") return e.ctrlKey || e.metaKey;
+    if (name === "Del") return heldSpecial.has("Delete");
+    if (name === "Ins") return heldSpecial.has("Insert");
+    return false;
+  }
+
+  function onSpecialKeyDown(e) {
+    if (e.key === "Delete" || e.key === "Insert") heldSpecial.add(e.key);
+  }
+  function onSpecialKeyUp(e) {
+    if (e.key === "Delete" || e.key === "Insert") heldSpecial.delete(e.key);
+  }
+  function onWindowBlur() {
+    heldSpecial.clear();
+  }
+
+  // Special keys on link clicks:
+  // - Prevent keys (default: Alt) tell the background to let the browser download it.
+  // - Force keys (when enabled in pixidl Settings) send the link directly to pixidl.
+  function onLinkClick(e) {
+    if (e.button !== 0) return;
     const link = e.composedPath().find((n) => n instanceof Element && n.matches("a[href], area[href]"));
-    if (link && typeof link.href === "string") toBackground({ type: "pixidl:bypassCapture", url: link.href });
+    if (!link || typeof link.href !== "string") return;
+
+    const prevEnabled = captureRules ? captureRules.prevent_keys_enabled !== false : true;
+    const prevKeys = Array.isArray(captureRules?.prevent_keys) ? captureRules.prevent_keys : ["Alt"];
+    if (prevEnabled && prevKeys.length > 0 && prevKeys.every((k) => keyActive(e, k))) {
+      toBackground({ type: "pixidl:bypassCapture", url: link.href });
+      return;
+    }
+
+    const forceEnabled = Boolean(captureRules?.force_keys_enabled);
+    const forceKeys = Array.isArray(captureRules?.force_keys) ? captureRules.force_keys : [];
+    if (forceEnabled && forceKeys.length > 0 && forceKeys.every((k) => keyActive(e, k))) {
+      const url = supportedUrl(link.href);
+      if (!url) return;
+      if (captureRules?.force_ignore_web_assets !== false) {
+        const ext = fileExtension(url);
+        if (ext && WEB_ASSET_EXTS.has(ext)) return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      toBackground({ type: "pixidl:add", url });
+    }
   }
 
   globalThis[GUARD] = { isAlive: () => alive && Boolean(api.runtime?.id) };
   document.addEventListener(TEARDOWN_EVENT, destroy, { once: true });
-  document.addEventListener("click", onAltClick, true);
+  document.addEventListener("click", onLinkClick, true);
+  window.addEventListener("keydown", onSpecialKeyDown, true);
+  window.addEventListener("keyup", onSpecialKeyUp, true);
+  window.addEventListener("blur", onWindowBlur);
   api.storage.onChanged.addListener(onStorageChanged);
   api.runtime.onMessage.addListener(onMessage);
   disposers.push(
-    () => document.removeEventListener("click", onAltClick, true),
+    () => document.removeEventListener("click", onLinkClick, true),
+    () => window.removeEventListener("keydown", onSpecialKeyDown, true),
+    () => window.removeEventListener("keyup", onSpecialKeyUp, true),
+    () => window.removeEventListener("blur", onWindowBlur),
     () => api.storage.onChanged.removeListener(onStorageChanged),
     () => api.runtime.onMessage.removeListener(onMessage),
   );

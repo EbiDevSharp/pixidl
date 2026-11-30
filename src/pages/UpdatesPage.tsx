@@ -66,6 +66,7 @@ export function UpdatesPage() {
   const settings = useSettings((s) => s.settings);
   const updateSettings = useSettings((s) => s.update);
   const lang = i18n.language;
+  const calendar = useSettings((s) => s.settings?.calendarSystem);
 
   useEffect(() => {
     void load();
@@ -152,7 +153,7 @@ export function UpdatesPage() {
         }
       >
         <p className="muted">
-          {[latest.publishedAt ? t("updates.published", { date: formatDate(latest.publishedAt, lang) }) : null, latest.installer ? t("updates.size", { size: formatBytes(latest.installer.size, lang) }) : null]
+          {[latest.publishedAt ? t("updates.published", { date: formatDate(latest.publishedAt, lang, calendar) }) : null, latest.installer ? t("updates.size", { size: formatBytes(latest.installer.size, lang) }) : null]
             .filter(Boolean)
             .join(" · ")}
         </p>
